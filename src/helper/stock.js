@@ -440,9 +440,7 @@ function pollPercent(config) {
 }
 
 function pollAlerts(config) {
-  if (config.fiveMinCloseOnly && !isTradingSession(Date.now())) {
-    return Promise.resolve(getQuotes())
-  }
+  const outsideTrading = config.fiveMinCloseOnly && !isTradingSession(Date.now())
   const alerts = (config.alerts || []).filter((item) => item.enabled)
   if (!alerts.length) return Promise.resolve(getQuotes())
 
@@ -456,6 +454,7 @@ function pollAlerts(config) {
     quotes.forEach((quote) => {
       quote.pct = Number(quote.pct) || 0
       quote.note = (config.notes || {})[quote.symbol] || ''
+      quote.nonTrading = outsideTrading
       map[quote.symbol] = quote
     })
 
@@ -467,14 +466,16 @@ function pollAlerts(config) {
     })
 
     const triggered = []
-    alerts.forEach((alert) => {
-      const quote = map[alert.symbol]
-      if (targetTriggered(quote, alert)) {
-        if (triggered.indexOf(quote) < 0) triggered.push(quote)
-        if (!quote.note && alert.note) quote.note = alert.note
-        alert.enabled = false
-      }
-    })
+    if (!outsideTrading) {
+      alerts.forEach((alert) => {
+        const quote = map[alert.symbol]
+        if (targetTriggered(quote, alert)) {
+          if (triggered.indexOf(quote) < 0) triggered.push(quote)
+          if (!quote.note && alert.note) quote.note = alert.note
+          alert.enabled = false
+        }
+      })
+    }
 
     saveQuotes(quotes)
     if (triggered.length) {

@@ -147,6 +147,7 @@ export default {
         }
         const failures = quotes.filter((q) => q.error).length
         if (!quotes.length) this.status = '等待手机同步监控规则'
+        else if (quotes[0].nonTrading) this.status = '非交易时段：仅显示行情，不触发提醒'
         else if (failures) this.status = '更新完成，' + failures + ' 只行情失败'
         else this.status = '更新完成'
       })
