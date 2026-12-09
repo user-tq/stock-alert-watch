@@ -17,10 +17,12 @@ const BAR_INTERVAL_MS = 5 * 60 * 1000
 const BAR_CLOSE_DELAY_MS = 2 * 1000
 const AUTO_SYNC_INTERVAL_MS = 30 * 60 * 1000
 const GIST_API_URL = 'https://api.github.com/gists/72f556de6b35028a028cb5f7b4450fd5'
-const GIST_RAW_URL =
+const GIST_SOURCE_URL =
   'https://gist.githubusercontent.com/user-tq/72f556de6b35028a028cb5f7b4450fd5/raw/stock-watch.json'
+const GIST_RAW_URL =
+  'https://ghproxy.net/https://gist.githubusercontent.com/user-tq/72f556de6b35028a028cb5f7b4450fd5/raw/stock-watch.json'
 const GITHUB_API_HEADERS = {
-  'User-Agent': 'StockAlertWatch/1.4.0',
+  'User-Agent': 'StockAlertWatch/1.5.0',
   Accept: 'application/vnd.github+json',
   'X-GitHub-Api-Version': '2022-11-28'
 }
@@ -565,7 +567,11 @@ function normalizeSyncUrl(url) {
   const value = String(url || '').trim()
   if (
     value === GIST_API_URL ||
+    value === GIST_SOURCE_URL ||
     /^https:\/\/api\.github\.com\/gists\/72f556de6b35028a028cb5f7b4450fd5(?:\/|$)/i.test(
+      value
+    ) ||
+    /^https:\/\/gist\.githubusercontent\.com\/user-tq\/72f556de6b35028a028cb5f7b4450fd5\/raw(?:\/|$)/i.test(
       value
     )
   ) {
@@ -574,9 +580,15 @@ function normalizeSyncUrl(url) {
   return value || GIST_RAW_URL
 }
 
+function withCacheBust(url) {
+  const value = String(url || '')
+  const sep = value.indexOf('?') >= 0 ? '&' : '?'
+  return value + sep + 't=' + Date.now()
+}
+
 function syncFromUrl(url) {
   if (!url) return Promise.reject(new Error('请先填写同步地址'))
-  return requestText(url).then((body) => {
+  return requestText(withCacheBust(url)).then((body) => {
     let data = null
     try {
       data = JSON.parse(body)
@@ -674,7 +686,7 @@ function diagnoseNetwork() {
   const targets = [
     { name: 'github.com', url: 'https://github.com', header: {} },
     { name: 'api.github', url: 'https://api.github.com', header: GITHUB_API_HEADERS },
-    { name: 'gist-raw', url: GIST_RAW_URL, header: {} },
+    { name: 'gist-proxy', url: GIST_RAW_URL, header: {} },
     { name: 'qt.gtimg', url: 'https://qt.gtimg.cn/q=sh603259', header: {} }
   ]
   return targets.reduce((chain, target) => {

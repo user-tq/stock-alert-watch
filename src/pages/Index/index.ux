@@ -1,7 +1,7 @@
 <template>
   <div class="page">
     <text class="head">股价提醒</text>
-    <text class="version">v1.4.0</text>
+    <text class="version">v1.5.0</text>
     <text class="sub">{{modeText}}</text>
     <text class="status">{{status}}</text>
     <text class="diag">{{diagText}}</text>
