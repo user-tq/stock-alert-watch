@@ -16,8 +16,11 @@ const GIST_FILE = 'stock-watch.json'
 const BAR_INTERVAL_MS = 5 * 60 * 1000
 const BAR_CLOSE_DELAY_MS = 2 * 1000
 const AUTO_SYNC_INTERVAL_MS = 30 * 60 * 1000
+const GIST_API_URL = 'https://api.github.com/gists/72f556de6b35028a028cb5f7b4450fd5'
+const GIST_RAW_URL =
+  'https://gist.githubusercontent.com/user-tq/72f556de6b35028a028cb5f7b4450fd5/raw/stock-watch.json'
 const GITHUB_API_HEADERS = {
-  'User-Agent': 'StockAlertWatch/1.3.2',
+  'User-Agent': 'StockAlertWatch/1.3.3',
   Accept: 'application/vnd.github+json',
   'X-GitHub-Api-Version': '2022-11-28'
 }
@@ -25,7 +28,7 @@ const GITHUB_API_HEADERS = {
 const DEFAULT_CONFIG = {
   symbols: ['sh600000'],
   threshold: 2,
-  syncUrl: 'https://api.github.com/gists/72f556de6b35028a028cb5f7b4450fd5',
+  syncUrl: GIST_RAW_URL,
   priceUrl: '',
   notes: {},
   recordContent: true,
@@ -521,6 +524,19 @@ function syncFromText(text) {
   return config
 }
 
+function normalizeSyncUrl(url) {
+  const value = String(url || '').trim()
+  if (
+    value === GIST_API_URL ||
+    /^https:\/\/api\.github\.com\/gists\/72f556de6b35028a028cb5f7b4450fd5(?:\/|$)/i.test(
+      value
+    )
+  ) {
+    return GIST_RAW_URL
+  }
+  return value || GIST_RAW_URL
+}
+
 function syncFromUrl(url) {
   if (!url) return Promise.reject(new Error('请先填写同步地址'))
   return requestText(url).then((body) => {
@@ -560,7 +576,7 @@ function syncFromUrl(url) {
       )
     }
     if (data.threshold) config.threshold = Number(data.threshold)
-    if (data.syncUrl) config.syncUrl = data.syncUrl
+    if (data.syncUrl) config.syncUrl = normalizeSyncUrl(data.syncUrl)
     if (data.priceUrl) config.priceUrl = data.priceUrl
     if (data.handoff !== undefined) config.handoff = data.handoff === true
     if (data.mode) config.mode = String(data.mode)
@@ -610,8 +626,8 @@ function syncFromUrl(url) {
 }
 
 function networkCheck() {
-  return requestText('https://api.github.com')
-    .then((body) => '网络通：api.github.com 返回 ' + body.length + ' 字节')
+  return requestText(GIST_RAW_URL)
+    .then((body) => '网络通：Gist 规则返回 ' + body.length + ' 字节')
     .catch((err) => '网络不通：' + (err && err.message ? err.message : '未知错误'))
 }
 
