@@ -89,7 +89,10 @@ export default {
       .syncFromUrl(config.syncUrl)
       .then((next) => {
         if (next.handoff && next.alerts && next.alerts.length) stock.markSynced()
-        this.status = '已同步手机规则'
+        this.status =
+          next.alerts && next.alerts.length
+            ? '已同步手机规则'
+            : '手机端暂无监控规则'
         return next
       })
       .catch((err) => {
@@ -121,9 +124,13 @@ export default {
     stock
       .syncFromUrl(config.syncUrl)
       .then((next) => {
-        if (next.handoff && next.alerts && next.alerts.length) stock.markSynced()
+        if (next.handoff && next.alerts && next.alerts.length) {
+          stock.markSynced()
+          this.status = '同步成功'
+        } else {
+          this.status = '同步成功，但手机端暂无监控规则'
+        }
         this.applyConfig()
-        this.status = '同步成功'
         this.refresh().then(() => this.scheduleNext())
       })
       .catch((err) => {

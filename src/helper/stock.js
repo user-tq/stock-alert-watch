@@ -16,6 +16,11 @@ const GIST_FILE = 'stock-watch.json'
 const BAR_INTERVAL_MS = 5 * 60 * 1000
 const BAR_CLOSE_DELAY_MS = 2 * 1000
 const AUTO_SYNC_INTERVAL_MS = 30 * 60 * 1000
+const GITHUB_API_HEADERS = {
+  'User-Agent': 'StockAlertWatch/1.3.2',
+  Accept: 'application/vnd.github+json',
+  'X-GitHub-Api-Version': '2022-11-28'
+}
 
 const DEFAULT_CONFIG = {
   symbols: ['sh600000'],
@@ -260,13 +265,27 @@ function extractBody(res) {
   return String(res)
 }
 
+function requestHeaders(url) {
+  if (/^https:\/\/api\.github\.com(?:\/|$)/i.test(String(url || ''))) {
+    return GITHUB_API_HEADERS
+  }
+  return {}
+}
+
+function httpError(res, body) {
+  const code = Number(res && res.code)
+  if (!code || code < 400) return null
+  const text = String(body || '').replace(/\s+/g, ' ').slice(0, 120)
+  return new Error('HTTP ' + code + (text ? '：' + text : ''))
+}
+
 function requestText(url, header) {
   return new Promise((resolve, reject) => {
     const options = {
       url: url,
       method: 'GET',
       responseType: 'text',
-      header: header || {}
+      header: header || requestHeaders(url)
     }
     let settled = false
     function done(ok, value) {
@@ -274,18 +293,20 @@ function requestText(url, header) {
       settled = true
       ok ? resolve(value) : reject(value)
     }
-    options.success = function (res) {
-      done(true, extractBody(res))
+    function handleResponse(res) {
+      const body = extractBody(res)
+      const err = httpError(res, body)
+      if (err) done(false, err)
+      else done(true, body)
     }
+    options.success = handleResponse
     options.fail = function (data, code) {
       done(false, new Error('fetch fail, code = ' + code + ', data = ' + data))
     }
     try {
       const ret = fetch.fetch(options)
       if (ret && typeof ret.then === 'function') {
-        ret.then((res) => done(true, extractBody(res))).catch((err) =>
-          done(false, err)
-        )
+        ret.then(handleResponse).catch((err) => done(false, err))
       }
     } catch (err) {
       done(false, err)
@@ -521,7 +542,16 @@ function syncFromUrl(url) {
         }
       }
     }
-    if (!data) return syncFromText(body)
+    if (data && data.message && !data.files && !data.alerts && !data.symbols) {
+      return Promise.reject(new Error('GitHub: ' + data.message))
+    }
+    if (!data) {
+      const text = String(body || '').replace(/\s+/g, ' ').slice(0, 160)
+      if (/forbidden|user-agent|rate limit|not found/i.test(text)) {
+        return Promise.reject(new Error('GitHub 返回异常：' + text))
+      }
+      return syncFromText(body)
+    }
 
     const config = getConfig()
     if (data.symbols) {
