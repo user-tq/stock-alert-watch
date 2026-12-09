@@ -1,6 +1,7 @@
 <template>
   <div class="page">
     <text class="head">股价提醒</text>
+    <text class="version">v1.3.7</text>
     <text class="sub">{{modeText}}</text>
     <text class="status">{{status}}</text>
     <text class="hint">规则来自手机 App · 最近同步 {{lastSync}}</text>
@@ -9,9 +10,9 @@
       <text class="section">监控清单</text>
       <div class="quote-item" for="(item, index) in quotes">
         <div class="row">
-          <text class="symbol">{{item.symbol}}</text>
-          <text class="price">{{item.price}}</text>
-          <text class="pct {{item.pct >= 0 ? 'up' : 'down'}}">{{item.pct}}%</text>
+          <text class="symbol">{{item.symbol || '-'}}</text>
+          <text class="price">{{item.price || 0}}</text>
+          <text class="pct {{item.pct >= 0 ? 'up' : 'down'}}">{{item.pct || 0}}%</text>
         </div>
         <text if="item.targetLine" class="target">{{item.targetLine}}</text>
         <text if="item.note" class="note">{{item.note}}</text>
@@ -189,6 +190,12 @@ export default {
   color: #ffffff;
   font-weight: bold;
   text-align: center;
+}
+.version {
+  font-size: 13px;
+  color: #666666;
+  text-align: center;
+  margin-bottom: 4px;
 }
 .sub {
   font-size: 18px;
