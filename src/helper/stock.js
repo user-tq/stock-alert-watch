@@ -20,7 +20,7 @@ const GIST_API_URL = 'https://api.github.com/gists/72f556de6b35028a028cb5f7b4450
 const GIST_RAW_URL =
   'https://gist.githubusercontent.com/user-tq/72f556de6b35028a028cb5f7b4450fd5/raw/stock-watch.json'
 const GITHUB_API_HEADERS = {
-  'User-Agent': 'StockAlertWatch/1.3.5',
+  'User-Agent': 'StockAlertWatch/1.3.6',
   Accept: 'application/vnd.github+json',
   'X-GitHub-Api-Version': '2022-11-28'
 }
@@ -206,11 +206,33 @@ function targetTriggered(quote, alert) {
   return quote.price <= alert.target
 }
 
+function normalizeQuote(quote, fallbackSymbol) {
+  const item = quote && typeof quote === 'object' ? quote : {}
+  const symbol = String(item.symbol || fallbackSymbol || '')
+  const price = Number(item.price) || 0
+  const prev = Number(item.prev) || price
+  let pct = Number(item.pct)
+  if (!isFinite(pct)) pct = prev > 0 ? ((price - prev) / prev) * 100 : 0
+  return {
+    symbol: symbol,
+    name: item.name || symbol,
+    price: price,
+    prev: prev,
+    pct: isFinite(pct) ? pct : 0,
+    note: item.note ? String(item.note) : '',
+    targetLine: item.targetLine ? String(item.targetLine) : '',
+    nonTrading: item.nonTrading === true,
+    error: item.error === true
+  }
+}
+
 function getQuotes() {
   try {
     const raw = storage.getSync({ key: KEY_QUOTES })
     if (!raw) return []
-    return typeof raw === 'string' ? JSON.parse(raw) : raw
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
+    if (!Array.isArray(parsed)) return []
+    return parsed.map((q) => normalizeQuote(q))
   } catch (e) {
     return []
   }
@@ -218,7 +240,8 @@ function getQuotes() {
 
 function saveQuotes(quotes) {
   try {
-    storage.set({ key: KEY_QUOTES, value: JSON.stringify(quotes) })
+    const list = Array.isArray(quotes) ? quotes.map((q) => normalizeQuote(q)) : []
+    storage.set({ key: KEY_QUOTES, value: JSON.stringify(list) })
   } catch (e) {
     console.log('saveQuotes fail', e && e.message)
   }
@@ -393,29 +416,23 @@ function fetchQuote(symbol) {
   return fetchCustomQuote(symbol, config.priceUrl)
     .then((quote) => {
       if (quote) return quote
-      return requestText('https://qt.gtimg.cn/q=' + symbol)
+      return requestTextRetry('https://qt.gtimg.cn/q=' + symbol, undefined, 1)
         .then((body) => parseTencent(body, symbol))
         .catch(() => null)
     })
     .then((quote) => {
       if (quote) return quote
-      return requestText('https://hq.sinajs.cn/list=' + symbol, {
-        Referer: 'https://finance.sina.com.cn'
-      })
+      return requestTextRetry(
+        'https://hq.sinajs.cn/list=' + symbol,
+        { Referer: 'https://finance.sina.com.cn' },
+        1
+      )
         .then((body) => parseSina(body, symbol))
         .catch(() => null)
     })
-    .then((quote) => {
-      if (quote) return quote
-      return {
-        symbol: symbol,
-        name: symbol,
-        price: 0,
-        prev: 0,
-        pct: 0,
-        error: true
-      }
-    })
+    .then((quote) =>
+      normalizeQuote(quote || { symbol: symbol, error: true }, symbol)
+    )
 }
 
 function vibrate() {
@@ -523,6 +540,13 @@ function syncFromText(text) {
   if (percentMatch) config.threshold = Number(percentMatch[1])
   saveConfig(config)
   return config
+}
+
+function requestTextRetry(url, header, retries) {
+  return requestText(url, header).catch((err) => {
+    if (retries > 0) return requestTextRetry(url, header, retries - 1)
+    throw err
+  })
 }
 
 function normalizeSyncUrl(url) {

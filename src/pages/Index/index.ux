@@ -160,6 +160,7 @@ export default {
         else this.status = '更新完成（' + quotes.length + ' 条）'
       })
       .catch((err) => {
+        this.quotes = []
         this.status = '更新失败：' + (err && err.message ? err.message : '未知错误')
       })
   },
