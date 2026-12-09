@@ -1,7 +1,7 @@
 <template>
   <div class="page">
     <text class="head">股价提醒</text>
-    <text class="version">v1.5.0</text>
+    <text class="version">v1.5.1</text>
     <text class="sub">{{modeText}}</text>
     <text class="status">{{status}}</text>
     <text class="diag">{{diagText}}</text>
@@ -98,7 +98,7 @@ export default {
         if (next.handoff && next.alerts && next.alerts.length) stock.markSynced()
         this.status =
           next.alerts && next.alerts.length
-            ? '已同步手机规则'
+            ? '已同步手机规则' + (next.syncSource ? '（' + next.syncSource + '）' : '')
             : '手机端暂无监控规则'
         return next
       })
@@ -133,7 +133,12 @@ export default {
       .then((next) => {
         if (next.handoff && next.alerts && next.alerts.length) {
           stock.markSynced()
-          this.status = '同步成功（规则 ' + next.alerts.length + ' 条）'
+          this.status =
+            '同步成功（规则 ' +
+            next.alerts.length +
+            ' 条 · ' +
+            (next.syncSource || '同步源') +
+            '）'
         } else {
           this.status = '同步成功，但手机端暂无监控规则'
         }
