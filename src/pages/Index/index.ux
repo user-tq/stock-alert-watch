@@ -1,9 +1,10 @@
 <template>
   <div class="page">
     <text class="head">股价提醒</text>
-    <text class="version">v1.3.8</text>
+    <text class="version">v1.4.0</text>
     <text class="sub">{{modeText}}</text>
     <text class="status">{{status}}</text>
+    <text class="diag">{{diagText}}</text>
     <text class="hint">规则来自手机 App · 最近同步 {{lastSync}}</text>
 
     <div class="card">
@@ -28,6 +29,7 @@
 
     <input class="btn" type="button" value="立即刷新" onclick="refresh" />
     <input class="btn ghost" type="button" value="同步手机规则" onclick="syncFromPhone" />
+    <input class="btn ghost" type="button" value="网络测试" onclick="testNetwork" />
     <input class="btn ghost" type="button" value="测试震动" onclick="testVibrate" />
     <input class="btn ghost" type="button" value="清空记录" onclick="clearRecords" />
   </div>
@@ -42,6 +44,8 @@ export default {
     records: [],
     modeText: '等待手机同步规则',
     status: '就绪',
+    diagText: '规则 0 条 · 行情 0 条',
+    ruleCount: 0,
     lastSync: '-',
     lastUpdate: '-',
     timer: null
@@ -67,6 +71,8 @@ export default {
     const config = stock.getConfig()
     this.quotes = stock.getQuotes()
     this.records = stock.getRecords()
+    this.ruleCount = stock.getRuleCount()
+    this.diagText = '规则 ' + this.ruleCount + ' 条 · 行情 ' + this.quotes.length + ' 条'
     this.lastSync = config.lastSyncAt
       ? new Date(config.lastSyncAt).toLocaleTimeString()
       : '-'
@@ -127,7 +133,7 @@ export default {
       .then((next) => {
         if (next.handoff && next.alerts && next.alerts.length) {
           stock.markSynced()
-          this.status = '同步成功'
+          this.status = '同步成功（规则 ' + next.alerts.length + ' 条）'
         } else {
           this.status = '同步成功，但手机端暂无监控规则'
         }
@@ -156,13 +162,35 @@ export default {
         const failures = quotes.filter((q) => q.error).length
         if (!quotes.length) this.status = '等待手机同步监控规则'
         else if (quotes[0].nonTrading)
-          this.status = '非交易时段：显示 ' + quotes.length + ' 条，不触发提醒'
+          this.status =
+            '非交易时段：' + quotes.length + ' 条 ' + (quotes[0].symbol || '-')
         else if (failures) this.status = '更新完成，' + failures + ' 只行情失败'
-        else this.status = '更新完成（' + quotes.length + ' 条）'
+        else
+          this.status =
+            '更新完成（' +
+            quotes.length +
+            ' 条' +
+            (quotes[0].symbol ? ' ' + quotes[0].symbol : '') +
+            '）'
       })
       .catch((err) => {
         this.quotes = []
         this.status = '更新失败：' + (err && err.message ? err.message : '未知错误')
+      })
+  },
+
+  testNetwork() {
+    this.status = '网络测试中…'
+    this.diagText = '正在测试 github.com…'
+    stock
+      .diagnoseNetwork()
+      .then((lines) => {
+        this.diagText = lines.join(' | ')
+        this.status = '网络测试完成'
+      })
+      .catch((err) => {
+        this.diagText = '测试失败：' + (err && err.message ? err.message : '未知错误')
+        this.status = '网络测试失败'
       })
   },
 
@@ -206,6 +234,12 @@ export default {
 .status {
   font-size: 18px;
   color: #ffffff;
+  text-align: center;
+  margin-bottom: 4px;
+}
+.diag {
+  font-size: 13px;
+  color: #00c853;
   text-align: center;
   margin-bottom: 4px;
 }

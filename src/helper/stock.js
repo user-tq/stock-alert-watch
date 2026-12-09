@@ -20,7 +20,7 @@ const GIST_API_URL = 'https://api.github.com/gists/72f556de6b35028a028cb5f7b4450
 const GIST_RAW_URL =
   'https://gist.githubusercontent.com/user-tq/72f556de6b35028a028cb5f7b4450fd5/raw/stock-watch.json'
 const GITHUB_API_HEADERS = {
-  'User-Agent': 'StockAlertWatch/1.3.8',
+  'User-Agent': 'StockAlertWatch/1.4.0',
   Accept: 'application/vnd.github+json',
   'X-GitHub-Api-Version': '2022-11-28'
 }
@@ -662,10 +662,40 @@ function syncFromUrl(url) {
   })
 }
 
+function getRuleCount() {
+  try {
+    return getConfig().alerts.filter((item) => item && item.symbol).length
+  } catch (e) {
+    return 0
+  }
+}
+
+function diagnoseNetwork() {
+  const targets = [
+    { name: 'github.com', url: 'https://github.com', header: {} },
+    { name: 'api.github', url: 'https://api.github.com', header: GITHUB_API_HEADERS },
+    { name: 'gist-raw', url: GIST_RAW_URL, header: {} },
+    { name: 'qt.gtimg', url: 'https://qt.gtimg.cn/q=sh603259', header: {} }
+  ]
+  return targets.reduce((chain, target) => {
+    return chain.then((lines) =>
+      requestText(target.url, target.header)
+        .then((body) => {
+          const size = body && body.length ? body.length : 0
+          lines.push(target.name + ':OK ' + size + 'B')
+          return lines
+        })
+        .catch((err) => {
+          const msg = err && err.message ? err.message : 'unknown'
+          lines.push(target.name + ':FAIL ' + msg.slice(0, 60))
+          return lines
+        })
+    )
+  }, Promise.resolve([]))
+}
+
 function networkCheck() {
-  return requestText(GIST_RAW_URL)
-    .then((body) => '网络通：Gist 规则返回 ' + body.length + ' 字节')
-    .catch((err) => '网络不通：' + (err && err.message ? err.message : '未知错误'))
+  return diagnoseNetwork().then((lines) => lines.join(' | '))
 }
 
 function startBlueXlink() {
@@ -692,6 +722,8 @@ export default {
   syncFromText,
   syncFromUrl,
   networkCheck,
+  diagnoseNetwork,
+  getRuleCount,
   startBlueXlink,
   testAlert: vibrate
 }
