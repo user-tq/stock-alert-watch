@@ -21,16 +21,28 @@ const GIST_SOURCE_URL =
   'https://gist.githubusercontent.com/user-tq/72f556de6b35028a028cb5f7b4450fd5/raw/stock-watch.json'
 const GIST_RAW_URL =
   'https://ghproxy.net/https://gist.githubusercontent.com/user-tq/72f556de6b35028a028cb5f7b4450fd5/raw/stock-watch.json'
+const GIST_PROXY_URL_2 =
+  'https://gh-proxy.com/https://gist.githubusercontent.com/user-tq/72f556de6b35028a028cb5f7b4450fd5/raw/stock-watch.json'
+const GIST_PROXY_URL_3 =
+  'https://ghfast.top/https://gist.githubusercontent.com/user-tq/72f556de6b35028a028cb5f7b4450fd5/raw/stock-watch.json'
 const GITHUB_API_HEADERS = {
-  'User-Agent': 'StockAlertWatch/1.5.0',
+  'User-Agent': 'StockAlertWatch/1.5.1',
   Accept: 'application/vnd.github+json',
   'X-GitHub-Api-Version': '2022-11-28'
 }
+const SYNC_SOURCES = [
+  { name: 'gist-api', url: GIST_API_URL, header: GITHUB_API_HEADERS },
+  { name: 'ghproxy', url: GIST_RAW_URL, header: {} },
+  { name: 'gh-proxy', url: GIST_PROXY_URL_2, header: {} },
+  { name: 'ghfast', url: GIST_PROXY_URL_3, header: {} },
+  { name: 'gist-raw', url: GIST_SOURCE_URL, header: {} }
+]
 
 const DEFAULT_CONFIG = {
   symbols: ['sh600000'],
   threshold: 2,
-  syncUrl: GIST_RAW_URL,
+  syncUrl: GIST_API_URL,
+  syncSource: '',
   priceUrl: '',
   notes: {},
   recordContent: true,
@@ -566,8 +578,12 @@ function requestTextRetry(url, header, retries) {
 function normalizeSyncUrl(url) {
   const value = String(url || '').trim()
   if (
+    !value ||
     value === GIST_API_URL ||
     value === GIST_SOURCE_URL ||
+    value === GIST_RAW_URL ||
+    value === GIST_PROXY_URL_2 ||
+    value === GIST_PROXY_URL_3 ||
     /^https:\/\/api\.github\.com\/gists\/72f556de6b35028a028cb5f7b4450fd5(?:\/|$)/i.test(
       value
     ) ||
@@ -575,9 +591,9 @@ function normalizeSyncUrl(url) {
       value
     )
   ) {
-    return GIST_RAW_URL
+    return GIST_API_URL
   }
-  return value || GIST_RAW_URL
+  return value
 }
 
 function withCacheBust(url) {
@@ -586,92 +602,139 @@ function withCacheBust(url) {
   return value + sep + 't=' + Date.now()
 }
 
-function syncFromUrl(url) {
-  if (!url) return Promise.reject(new Error('请先填写同步地址'))
-  return requestText(withCacheBust(url)).then((body) => {
-    let data = null
-    try {
-      data = JSON.parse(body)
-    } catch (e) {
-      data = null
-    }
+function extractGistContent(data) {
+  if (!data || !data.files || typeof data.files !== 'object') return null
+  const file = data.files[GIST_FILE] || data.files[Object.keys(data.files)[0]]
+  if (!file || typeof file !== 'object') return null
+  if (typeof file.content === 'string') return file.content
+  if (file.json && typeof file.json.content === 'string') return file.json.content
+  const keys = Object.keys(file)
+  for (let i = 0; i < keys.length; i++) {
+    const nested = file[keys[i]]
+    if (nested && typeof nested.content === 'string') return nested.content
+  }
+  return null
+}
 
-    // GitHub Gist API 把内容放在 files[filename].content 里。
-    if (data && data.files && typeof data.files === 'object') {
-      const file = data.files[GIST_FILE] || data.files[Object.keys(data.files)[0]]
-      if (file && file.content) {
-        try {
-          data = JSON.parse(file.content)
-        } catch (e) {
-          data = null
+function applySyncData(data) {
+  const config = getConfig()
+  if (data.symbols) {
+    config.symbols = extractSymbols(
+      Array.isArray(data.symbols) ? data.symbols.join(' ') : String(data.symbols)
+    )
+  }
+  if (data.threshold) config.threshold = Number(data.threshold)
+  if (data.syncUrl) config.syncUrl = normalizeSyncUrl(data.syncUrl)
+  if (data.priceUrl) config.priceUrl = data.priceUrl
+  if (data.handoff !== undefined) config.handoff = data.handoff === true
+  if (data.mode) config.mode = String(data.mode)
+  if (data.fiveMinCloseOnly !== undefined) {
+    config.fiveMinCloseOnly = data.fiveMinCloseOnly === true
+  }
+  if (data.tradingSession) config.tradingSession = String(data.tradingSession)
+  if (Array.isArray(data.alerts)) {
+    config.alerts = data.alerts
+      .map((item) => {
+        const symbol = normalizeSymbol((item && (item.symbol || item.code)) || '')
+        return {
+          symbol: symbol,
+          code: item && item.code ? String(item.code) : '',
+          name: item && item.name ? String(item.name) : '',
+          target: Number(item && item.target) || 0,
+          direction: item && item.direction === 'above' ? 'above' : 'below',
+          enabled: !item || item.enabled !== false,
+          note: item && item.note ? String(item.note) : ''
         }
-      }
+      })
+      .filter((item) => item.symbol && item.target > 0)
+    if (!data.symbols && config.alerts.length) {
+      config.symbols = config.alerts.map((item) => item.symbol)
     }
-    if (data && data.message && !data.files && !data.alerts && !data.symbols) {
-      return Promise.reject(new Error('GitHub: ' + data.message))
-    }
-    if (!data) {
-      const text = String(body || '').replace(/\s+/g, ' ').slice(0, 160)
-      if (/forbidden|user-agent|rate limit|not found/i.test(text)) {
-        return Promise.reject(new Error('GitHub 返回异常：' + text))
-      }
-      return syncFromText(body)
-    }
+  }
+  if (data.notes && typeof data.notes === 'object') {
+    const notes = {}
+    Object.keys(data.notes).forEach((key) => {
+      const symbol = normalizeSymbol(key)
+      if (symbol) notes[symbol] = String(data.notes[key])
+    })
+    config.notes = notes
+  } else if (config.alerts.length) {
+    const notes = {}
+    config.alerts.forEach((item) => {
+      if (item.note) notes[item.symbol] = item.note
+    })
+    config.notes = notes
+  }
+  if (data.recordContent !== undefined) config.recordContent = data.recordContent !== false
+  if (config.symbols.length === 0) config.symbols = DEFAULT_CONFIG.symbols.slice()
+  if (config.handoff || config.alerts.length) config.lastSyncAt = Date.now()
+  return config
+}
 
-    const config = getConfig()
-    if (data.symbols) {
-      config.symbols = extractSymbols(
-        Array.isArray(data.symbols) ? data.symbols.join(' ') : String(data.symbols)
-      )
+function parseSyncBody(body) {
+  let data = null
+  try {
+    data = JSON.parse(body)
+  } catch (e) {
+    data = null
+  }
+  if (data && data.message && !data.files && !data.alerts && !data.symbols) {
+    throw new Error('GitHub: ' + data.message)
+  }
+  if (data && data.files && typeof data.files === 'object') {
+    const content = extractGistContent(data)
+    if (!content) throw new Error('Gist 文件无内容')
+    try {
+      data = JSON.parse(content)
+    } catch (e) {
+      throw new Error('Gist JSON 解析失败')
     }
-    if (data.threshold) config.threshold = Number(data.threshold)
-    if (data.syncUrl) config.syncUrl = normalizeSyncUrl(data.syncUrl)
-    if (data.priceUrl) config.priceUrl = data.priceUrl
-    if (data.handoff !== undefined) config.handoff = data.handoff === true
-    if (data.mode) config.mode = String(data.mode)
-    if (data.fiveMinCloseOnly !== undefined) {
-      config.fiveMinCloseOnly = data.fiveMinCloseOnly === true
+  }
+  if (!data) {
+    const text = String(body || '').replace(/\s+/g, ' ').slice(0, 160)
+    if (/forbidden|user-agent|rate limit|not found/i.test(text)) {
+      throw new Error('GitHub 返回异常：' + text)
     }
-    if (data.tradingSession) config.tradingSession = String(data.tradingSession)
-    if (Array.isArray(data.alerts)) {
-      config.alerts = data.alerts
-        .map((item) => {
-          const symbol = normalizeSymbol((item && (item.symbol || item.code)) || '')
-          return {
-            symbol: symbol,
-            code: item && item.code ? String(item.code) : '',
-            name: item && item.name ? String(item.name) : '',
-            target: Number(item && item.target) || 0,
-            direction: item && item.direction === 'above' ? 'above' : 'below',
-            enabled: !item || item.enabled !== false,
-            note: item && item.note ? String(item.note) : ''
-          }
-        })
-        .filter((item) => item.symbol && item.target > 0)
-      if (!data.symbols && config.alerts.length) {
-        config.symbols = config.alerts.map((item) => item.symbol)
-      }
+    return { config: syncFromText(body), hasAlerts: false }
+  }
+  return { config: applySyncData(data), hasAlerts: Array.isArray(data.alerts) }
+}
+
+function getSyncSources(url) {
+  const sources = SYNC_SOURCES.slice()
+  const custom = String(url || '').trim()
+  if (custom && sources.every((item) => item.url !== custom)) {
+    sources.unshift({ name: 'custom', url: custom, header: {} })
+  }
+  return sources
+}
+
+function syncFromUrl(url) {
+  const sources = getSyncSources(url)
+  let lastError = null
+  function tryNext(index) {
+    if (index >= sources.length) {
+      return Promise.reject(lastError || new Error('所有同步源均不可用'))
     }
-    if (data.notes && typeof data.notes === 'object') {
-      const notes = {}
-      Object.keys(data.notes).forEach((key) => {
-        const symbol = normalizeSymbol(key)
-        if (symbol) notes[symbol] = String(data.notes[key])
+    const source = sources[index]
+    return requestTextRetry(withCacheBust(source.url), source.header, 0)
+      .then((body) => {
+        const result = parseSyncBody(body)
+        if (!result.hasAlerts || !result.config.alerts.length) {
+          throw new Error(source.name + ': 未解析到监控规则')
+        }
+        result.config.syncSource = source.name
+        result.config.syncUrl = GIST_API_URL
+        saveConfig(result.config)
+        return result.config
       })
-      config.notes = notes
-    } else if (config.alerts.length) {
-      const notes = {}
-      config.alerts.forEach((item) => {
-        if (item.note) notes[item.symbol] = item.note
+      .catch((err) => {
+        const msg = err && err.message ? err.message : 'unknown'
+        lastError = new Error(source.name + ': ' + msg.slice(0, 80))
+        return tryNext(index + 1)
       })
-      config.notes = notes
-    }
-    if (data.recordContent !== undefined) config.recordContent = data.recordContent !== false
-    if (config.symbols.length === 0) config.symbols = DEFAULT_CONFIG.symbols.slice()
-    if (config.handoff || config.alerts.length) config.lastSyncAt = Date.now()
-    saveConfig(config)
-    return config
-  })
+  }
+  return tryNext(0)
 }
 
 function getRuleCount() {
@@ -684,9 +747,10 @@ function getRuleCount() {
 
 function diagnoseNetwork() {
   const targets = [
-    { name: 'github.com', url: 'https://github.com', header: {} },
-    { name: 'api.github', url: 'https://api.github.com', header: GITHUB_API_HEADERS },
-    { name: 'gist-proxy', url: GIST_RAW_URL, header: {} },
+    { name: 'gist-api', url: GIST_API_URL, header: GITHUB_API_HEADERS },
+    { name: 'ghproxy', url: GIST_RAW_URL, header: {} },
+    { name: 'gh-proxy', url: GIST_PROXY_URL_2, header: {} },
+    { name: 'ghfast', url: GIST_PROXY_URL_3, header: {} },
     { name: 'qt.gtimg', url: 'https://qt.gtimg.cn/q=sh603259', header: {} }
   ]
   return targets.reduce((chain, target) => {
