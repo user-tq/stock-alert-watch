@@ -1,7 +1,7 @@
 <template>
   <div class="page">
     <text class="head">股价提醒</text>
-    <text class="version">v1.3.7</text>
+    <text class="version">v1.3.8</text>
     <text class="sub">{{modeText}}</text>
     <text class="status">{{status}}</text>
     <text class="hint">规则来自手机 App · 最近同步 {{lastSync}}</text>

@@ -20,7 +20,7 @@ const GIST_API_URL = 'https://api.github.com/gists/72f556de6b35028a028cb5f7b4450
 const GIST_RAW_URL =
   'https://gist.githubusercontent.com/user-tq/72f556de6b35028a028cb5f7b4450fd5/raw/stock-watch.json'
 const GITHUB_API_HEADERS = {
-  'User-Agent': 'StockAlertWatch/1.3.7',
+  'User-Agent': 'StockAlertWatch/1.3.8',
   Accept: 'application/vnd.github+json',
   'X-GitHub-Api-Version': '2022-11-28'
 }
@@ -68,17 +68,26 @@ function normalizeConfig(config) {
   if (!Array.isArray(merged.alerts)) merged.alerts = []
   else {
     merged.alerts = merged.alerts
-      .map((item) => ({
-        symbol: item && item.symbol ? String(item.symbol) : '',
-        code: item && item.code ? String(item.code) : '',
-        name: item && item.name ? String(item.name) : '',
-        target: Number(item && item.target) || 0,
-        direction: item && item.direction === 'above' ? 'above' : 'below',
-        enabled: !item || item.enabled !== false,
-        note: item && item.note ? String(item.note) : ''
-      }))
+      .map((item) => {
+        const symbol = normalizeSymbol((item && (item.symbol || item.code)) || '')
+        return {
+          symbol: symbol || (item && item.symbol ? String(item.symbol) : ''),
+          code: item && item.code ? String(item.code) : '',
+          name: item && item.name ? String(item.name) : '',
+          target: Number(item && item.target) || 0,
+          direction: item && item.direction === 'above' ? 'above' : 'below',
+          enabled: !item || item.enabled !== false,
+          note: item && item.note ? String(item.note) : ''
+        }
+      })
       .filter((item) => item.symbol && item.target > 0)
   }
+  const validSymbols = Array.isArray(merged.symbols)
+    ? merged.symbols.filter(Boolean)
+    : []
+  merged.symbols = validSymbols.length
+    ? validSymbols
+    : merged.alerts.map((item) => item.symbol).filter(Boolean)
   return merged
 }
 
@@ -189,6 +198,9 @@ function buildScheduleDelay(config) {
 function shouldAutoSync(config) {
   if (!config.syncUrl) return false
   if (!config.handoff) return true
+  if (!Array.isArray(config.alerts) || !config.alerts.some((item) => item && item.symbol)) {
+    return true
+  }
   return Date.now() - (config.lastSyncAt || 0) >= AUTO_SYNC_INTERVAL_MS
 }
 
@@ -483,7 +495,7 @@ function pollPercent(config) {
 
 function pollAlerts(config) {
   const outsideTrading = config.fiveMinCloseOnly && !isTradingSession(Date.now())
-  const alerts = (config.alerts || []).filter((item) => item.enabled)
+  const alerts = (config.alerts || []).filter((item) => item.enabled && item.symbol)
   if (!alerts.length) return Promise.resolve(getQuotes())
 
   const symbols = []
