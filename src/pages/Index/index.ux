@@ -144,9 +144,9 @@ export default {
     return stock
       .poll(true)
       .then((quotes) => {
+        this.applyConfig()
         this.quotes = quotes
         this.records = stock.getRecords()
-        this.applyConfig()
         this.lastUpdate = new Date().toLocaleTimeString()
         if (this.records.length > beforeRecords && this.records[0]) {
           this.status = '已触发：' + this.records[0].text
@@ -154,9 +154,10 @@ export default {
         }
         const failures = quotes.filter((q) => q.error).length
         if (!quotes.length) this.status = '等待手机同步监控规则'
-        else if (quotes[0].nonTrading) this.status = '非交易时段：仅显示行情，不触发提醒'
+        else if (quotes[0].nonTrading)
+          this.status = '非交易时段：显示 ' + quotes.length + ' 条，不触发提醒'
         else if (failures) this.status = '更新完成，' + failures + ' 只行情失败'
-        else this.status = '更新完成'
+        else this.status = '更新完成（' + quotes.length + ' 条）'
       })
       .catch((err) => {
         this.status = '更新失败：' + (err && err.message ? err.message : '未知错误')
