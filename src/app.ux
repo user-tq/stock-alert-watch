@@ -1,0 +1,12 @@
+<script>
+/**
+ * 稳定版：不在 app.ux 注册 schedule / notification。
+ * iQOO WATCH GT 上这两个模块会导致启动崩溃和 JsFramework 报错。
+ * 轮询由页面内的 5 分钟定时器完成（应用打开时生效）。
+ */
+export default {
+  onCreate() {
+    console.log('stock alert onCreate')
+  }
+}
+</script>

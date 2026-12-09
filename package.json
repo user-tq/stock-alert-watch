@@ -1,0 +1,22 @@
+{
+  "name": "stock-alert-watch",
+  "version": "1.0.0",
+  "description": "BlueOS 手表股价提醒器：5 分钟轮询、阈值震动通知、手机文本/URL 同步自选股",
+  "scripts": {
+    "start": "hap server --watch",
+    "server": "hap server",
+    "build": "hap build",
+    "release": "hap release",
+    "watch": "hap watch",
+    "debug": "hap debug"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "hap-toolkit": "1.9.14"
+  },
+  "keywords": [
+    "blueos",
+    "手表",
+    "股价提醒"
+  ]
+}

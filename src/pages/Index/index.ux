@@ -1,0 +1,276 @@
+<template>
+  <div class="page">
+    <text class="head">股价提醒</text>
+    <text class="sub">{{modeText}}</text>
+    <text class="status">{{status}}</text>
+    <text class="hint">规则来自手机 App · 最近同步 {{lastSync}}</text>
+
+    <div class="card">
+      <text class="section">监控清单</text>
+      <div class="quote-item" for="(item, index) in quotes">
+        <div class="row">
+          <text class="symbol">{{item.symbol}}</text>
+          <text class="price">{{item.price}}</text>
+          <text class="pct {{item.pct >= 0 ? 'up' : 'down'}}">{{item.pct}}%</text>
+        </div>
+        <text if="item.targetLine" class="target">{{item.targetLine}}</text>
+        <text if="item.note" class="note">{{item.note}}</text>
+      </div>
+      <text if="quotes.length === 0" class="empty">等待手机同步监控规则…</text>
+    </div>
+
+    <div class="card">
+      <text class="section">提醒记录</text>
+      <text class="record" for="(item, index) in records">{{item.text}}</text>
+      <text if="records.length === 0" class="empty">暂无触发记录</text>
+    </div>
+
+    <input class="btn" type="button" value="立即刷新" onclick="refresh" />
+    <input class="btn ghost" type="button" value="同步手机规则" onclick="syncFromPhone" />
+    <input class="btn ghost" type="button" value="测试震动" onclick="testVibrate" />
+    <input class="btn ghost" type="button" value="清空记录" onclick="clearRecords" />
+  </div>
+</template>
+
+<script>
+import stock from '../../helper/stock'
+
+export default {
+  private: {
+    quotes: [],
+    records: [],
+    modeText: '等待手机同步规则',
+    status: '就绪',
+    lastSync: '-',
+    lastUpdate: '-',
+    timer: null
+  },
+
+  onInit() {
+    this.applyConfig()
+    this.autoSyncIfNeeded().then(() => {
+      this.applyConfig()
+      this.refresh()
+      this.scheduleNext()
+    })
+  },
+
+  onDestroy() {
+    if (this.timer) {
+      clearTimeout(this.timer)
+      this.timer = null
+    }
+  },
+
+  applyConfig() {
+    const config = stock.getConfig()
+    this.quotes = stock.getQuotes()
+    this.records = stock.getRecords()
+    this.lastSync = config.lastSyncAt
+      ? new Date(config.lastSyncAt).toLocaleTimeString()
+      : '-'
+    this.updateModeText()
+  },
+
+  updateModeText() {
+    const config = stock.getConfig()
+    if (config.handoff && config.alerts && config.alerts.length) {
+      this.modeText = config.fiveMinCloseOnly ? '手表接管 · 5分K收盘' : '手表接管 · 实时目标价'
+    } else {
+      this.modeText = '等待手机同步规则'
+    }
+  },
+
+  autoSyncIfNeeded() {
+    const config = stock.getConfig()
+    if (!stock.shouldAutoSync(config)) return Promise.resolve(null)
+    this.status = '正在同步手机规则…'
+    return stock
+      .syncFromUrl(config.syncUrl)
+      .then((next) => {
+        if (next.handoff && next.alerts && next.alerts.length) stock.markSynced()
+        this.status = '已同步手机规则'
+        return next
+      })
+      .catch((err) => {
+        this.status = '规则同步失败：' + (err && err.message ? err.message : '网络不可达')
+        return null
+      })
+  },
+
+  scheduleNext() {
+    if (this.timer) {
+      clearTimeout(this.timer)
+      this.timer = null
+    }
+    const delay = stock.buildScheduleDelay(stock.getConfig())
+    this.timer = setTimeout(() => {
+      this.autoSyncIfNeeded().then(() => {
+        this.refresh().then(() => this.scheduleNext())
+      })
+    }, delay)
+  },
+
+  syncFromPhone() {
+    const config = stock.getConfig()
+    if (!config.syncUrl) {
+      this.status = '未配置同步地址'
+      return
+    }
+    this.status = '正在同步手机规则…'
+    stock
+      .syncFromUrl(config.syncUrl)
+      .then((next) => {
+        if (next.handoff && next.alerts && next.alerts.length) stock.markSynced()
+        this.applyConfig()
+        this.status = '同步成功'
+        this.refresh().then(() => this.scheduleNext())
+      })
+      .catch((err) => {
+        this.status = '同步失败：' + (err && err.message ? err.message : '网络不可达')
+      })
+  },
+
+  refresh() {
+    this.status = '正在更新行情…'
+    const beforeRecords = stock.getRecords().length
+    return stock
+      .poll(true)
+      .then((quotes) => {
+        this.quotes = quotes
+        this.records = stock.getRecords()
+        this.applyConfig()
+        this.lastUpdate = new Date().toLocaleTimeString()
+        if (this.records.length > beforeRecords && this.records[0]) {
+          this.status = '已触发：' + this.records[0].text
+          return
+        }
+        const failures = quotes.filter((q) => q.error).length
+        if (!quotes.length) this.status = '等待手机同步监控规则'
+        else if (failures) this.status = '更新完成，' + failures + ' 只行情失败'
+        else this.status = '更新完成'
+      })
+      .catch((err) => {
+        this.status = '更新失败：' + (err && err.message ? err.message : '未知错误')
+      })
+  },
+
+  clearRecords() {
+    stock.clearRecords()
+    this.records = []
+    this.status = '提醒记录已清空'
+  },
+
+  testVibrate() {
+    stock.testAlert('测试提醒', '股价提醒器工作正常')
+    this.status = '已发送测试震动'
+  }
+}
+</script>
+
+<style>
+.page {
+  flex-direction: column;
+  padding: 12px;
+  background-color: #101010;
+}
+.head {
+  font-size: 32px;
+  color: #ffffff;
+  font-weight: bold;
+  text-align: center;
+}
+.sub {
+  font-size: 18px;
+  color: #ffcc00;
+  text-align: center;
+  margin-bottom: 8px;
+}
+.status {
+  font-size: 18px;
+  color: #ffffff;
+  text-align: center;
+  margin-bottom: 4px;
+}
+.hint {
+  font-size: 15px;
+  color: #888888;
+  text-align: center;
+  margin-bottom: 10px;
+}
+.card {
+  flex-direction: column;
+  padding: 10px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background-color: #1c1c1c;
+}
+.section {
+  font-size: 24px;
+  color: #ffcc00;
+  margin-bottom: 8px;
+}
+.quote-item {
+  flex-direction: column;
+  padding: 8px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  background-color: #262626;
+}
+.row {
+  flex-direction: row;
+  align-items: center;
+}
+.symbol {
+  width: 110px;
+  font-size: 18px;
+  color: #ffffff;
+}
+.price {
+  width: 100px;
+  font-size: 20px;
+  color: #ffffff;
+}
+.pct {
+  width: 100px;
+  font-size: 18px;
+}
+.up {
+  color: #ff4d4f;
+}
+.down {
+  color: #00c853;
+}
+.target {
+  font-size: 16px;
+  color: #aaaaaa;
+  margin-top: 4px;
+}
+.note {
+  font-size: 16px;
+  color: #ffcc00;
+  margin-top: 4px;
+}
+.empty {
+  font-size: 16px;
+  color: #777777;
+  margin-top: 4px;
+}
+.record {
+  font-size: 16px;
+  color: #dddddd;
+  margin-bottom: 6px;
+}
+.btn {
+  height: 52px;
+  font-size: 20px;
+  color: #101010;
+  background-color: #ffcc00;
+  border-radius: 12px;
+  margin-bottom: 8px;
+}
+.ghost {
+  color: #ffcc00;
+  background-color: #333333;
+}
+</style>

@@ -1,0 +1,38 @@
+{
+  "package": "com.15108.stockalert",
+  "name": "股价提醒",
+  "versionName": "1.3.0",
+  "versionCode": 6,
+  "icon": "/assets/images/logo.png",
+  "features": [
+    { "name": "blueos.network.fetch" },
+    { "name": "blueos.hardware.vibrator.vibrator" },
+    { "name": "blueos.storage.storage" }
+  ],
+  "permissions": [
+    { "origin": "*" }
+  ],
+  "config": {
+    "logLevel": "debug",
+    "designWidth": 390
+  },
+  "router": {
+    "entry": "pages/Index",
+    "pages": {
+      "pages/Index": {
+        "component": "index"
+      }
+    }
+  },
+  "display": {
+    "titleBarBackgroundColor": "#000000",
+    "titleBarTextColor": "#ffffff",
+    "menu": false,
+    "pages": {
+      "pages/Index": {
+        "titleBarText": "股价提醒",
+        "menu": false
+      }
+    }
+  }
+}
