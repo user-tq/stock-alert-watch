@@ -1,8 +1,8 @@
 {
   "package": "com.15108.stockalert",
   "name": "股价提醒",
-  "versionName": "1.3.3",
-  "versionCode": 9,
+  "versionName": "1.3.4",
+  "versionCode": 10,
   "icon": "/assets/images/logo.png",
   "features": [
     { "name": "blueos.network.fetch" },

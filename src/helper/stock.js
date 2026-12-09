@@ -20,7 +20,7 @@ const GIST_API_URL = 'https://api.github.com/gists/72f556de6b35028a028cb5f7b4450
 const GIST_RAW_URL =
   'https://gist.githubusercontent.com/user-tq/72f556de6b35028a028cb5f7b4450fd5/raw/stock-watch.json'
 const GITHUB_API_HEADERS = {
-  'User-Agent': 'StockAlertWatch/1.3.3',
+  'User-Agent': 'StockAlertWatch/1.3.4',
   Accept: 'application/vnd.github+json',
   'X-GitHub-Api-Version': '2022-11-28'
 }
@@ -53,6 +53,7 @@ function getConfig() {
 
 function normalizeConfig(config) {
   const merged = Object.assign({}, DEFAULT_CONFIG, config || {})
+  merged.syncUrl = normalizeSyncUrl(merged.syncUrl)
   if (!Array.isArray(merged.symbols)) merged.symbols = DEFAULT_CONFIG.symbols.slice()
   if (!merged.notes || typeof merged.notes !== 'object') merged.notes = {}
   else merged.notes = Object.assign({}, merged.notes)
