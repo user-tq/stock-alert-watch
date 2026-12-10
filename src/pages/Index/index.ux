@@ -45,7 +45,7 @@
     <div class="footer-actions">
       <input class="tool" type="button" value="网络测试" onclick="testNetwork" />
       <input class="tool" type="button" value="测试震动" onclick="testVibrate" />
-      <input class="tool" type="button" value="清空记录" onclick="clearRecords" />
+      <input class="tool danger" type="button" value="清空记录" onclick="clearRecords" />
     </div>
   </div>
 </template>
@@ -547,6 +547,9 @@ export default {
   background-color: #262626;
   border-radius: 10px;
   margin-right: 6px;
+}
+.tool.danger {
+  color: #ff8080;
 }
 .last-record {
   font-size: 13px;
