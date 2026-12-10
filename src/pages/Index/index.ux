@@ -22,10 +22,10 @@
         <list-item for="{{rows}}" tid="{{$item.id}}" type="rule" class="rule-item">
           <div class="rule-main">
             <div class="rule-line">
-              <text class="dot {{$item.dotClass}}">●</text>
+              <text class="{{$item.dotClass}}">●</text>
               <text class="name">{{$item.nameText}}</text>
               <text class="code">{{$item.codeText}}</text>
-              <text class="state {{$item.stateClass}}">{{$item.stateText}}</text>
+              <text class="{{$item.stateClass}}">{{$item.stateText}}</text>
             </div>
             <div class="quote-line">
               <text class="price">{{$item.priceText}}</text>
@@ -141,21 +141,21 @@ export default {
       const note = alert.note || (settings.notes || {})[code] || ''
       const name = alert.name || quote.name || code
       let stateText = '监控中'
-      let stateClass = 'ok'
-      let dotClass = 'ok'
+      let stateClass = 'state-ok'
+      let dotClass = 'dot-ok'
 
       if (alert.enabled === false) {
         stateText = '已关闭 · 可重开'
-        stateClass = 'hit'
-        dotClass = 'hit'
+        stateClass = 'state-hit'
+        dotClass = 'dot-hit'
       } else if (quote.nonTrading === true) {
         stateText = '非交易时段'
-        stateClass = 'idle'
-        dotClass = 'idle'
+        stateClass = 'state-idle'
+        dotClass = 'dot-idle'
       } else if (quote.error === true) {
         stateText = '行情失败'
-        stateClass = 'bad'
-        dotClass = 'bad'
+        stateClass = 'state-bad'
+        dotClass = 'dot-bad'
       }
 
       return {
@@ -441,21 +441,28 @@ export default {
   width: 100%;
   height: 34px;
 }
-.dot {
+.dot-ok {
   width: 20px;
   font-size: 20px;
   margin-right: 6px;
+  color: #00e676;
 }
-.dot.ok {
-  color: #00c853;
-}
-.dot.hit {
+.dot-hit {
+  width: 20px;
+  font-size: 20px;
+  margin-right: 6px;
   color: #ffcc00;
 }
-.dot.idle {
-  color: #888888;
+.dot-idle {
+  width: 20px;
+  font-size: 20px;
+  margin-right: 6px;
+  color: #b0bec5;
 }
-.dot.bad {
+.dot-bad {
+  width: 20px;
+  font-size: 20px;
+  margin-right: 6px;
   color: #ff6b6b;
 }
 .name {
@@ -471,22 +478,32 @@ export default {
   text-align: right;
   margin-left: 4px;
 }
-.state {
+.state-ok {
   width: 140px;
   font-size: 16px;
   text-align: right;
   margin-left: 4px;
+  color: #00e676;
 }
-.state.ok {
-  color: #00c853;
-}
-.state.hit {
+.state-hit {
+  width: 140px;
+  font-size: 16px;
+  text-align: right;
+  margin-left: 4px;
   color: #ffcc00;
 }
-.state.idle {
-  color: #888888;
+.state-idle {
+  width: 140px;
+  font-size: 16px;
+  text-align: right;
+  margin-left: 4px;
+  color: #b0bec5;
 }
-.state.bad {
+.state-bad {
+  width: 140px;
+  font-size: 16px;
+  text-align: right;
+  margin-left: 4px;
   color: #ff6b6b;
 }
 .quote-line {
