@@ -1,8 +1,8 @@
 {
-  "package": "com.15108.stockalert",
-  "name": "股价提醒",
-  "versionName": "1.5.1",
-  "versionCode": 17,
+  "package": "com.15108.stockalertbandlite",
+  "name": "股价提醒手环Lite",
+  "versionName": "1.0.0",
+  "versionCode": 1,
   "icon": "/assets/images/logo.png",
   "features": [
     { "name": "blueos.network.fetch" },
@@ -30,7 +30,7 @@
     "menu": false,
     "pages": {
       "pages/Index": {
-        "titleBarText": "股价提醒",
+        "titleBarText": "股价提醒手环Lite",
         "menu": false
       }
     }
