@@ -259,7 +259,8 @@ function targetTriggered(quote, alert) {
 
 function normalizeQuote(quote, fallbackSymbol) {
   const item = quote && typeof quote === 'object' ? quote : {}
-  const symbol = String(item.symbol || fallbackSymbol || '')
+  const rawSymbol = String(item.symbol || fallbackSymbol || '')
+  const symbol = toStockCode(rawSymbol) || rawSymbol
   const price = Number(item.price) || 0
   const prev = Number(item.prev) || price
   let pct = Number(item.pct)

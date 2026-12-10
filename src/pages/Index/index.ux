@@ -29,7 +29,7 @@
               <text class="target">{{$item.targetLine}}</text>
             </div>
             <div class="detail-line">
-              <text class="{{$item.stateClass}}">{{$item.stateText}}</text>
+              <text class="state {{$item.stateClass}}">{{$item.stateText}}</text>
               <text class="note">{{$item.noteText}}</text>
             </div>
             <div class="actions">
@@ -102,21 +102,21 @@ export default {
       const note = alert.note || (settings.notes || {})[code] || ''
       const name = alert.name || quote.name || code
       let stateText = '监控中'
-      let stateClass = 'state ok'
-      let dotClass = 'dot ok'
+      let stateClass = 'ok'
+      let dotClass = 'ok'
 
       if (alert.enabled === false) {
         stateText = '已关闭 · 可重开'
-        stateClass = 'state hit'
-        dotClass = 'dot hit'
+        stateClass = 'hit'
+        dotClass = 'hit'
       } else if (quote.nonTrading === true) {
-        stateText = '非交易时段 · 只显示'
-        stateClass = 'state idle'
-        dotClass = 'dot idle'
+        stateText = '非交易时段 · 不触发'
+        stateClass = 'idle'
+        dotClass = 'idle'
       } else if (quote.error === true) {
         stateText = '行情失败'
-        stateClass = 'state bad'
-        dotClass = 'dot bad'
+        stateClass = 'bad'
+        dotClass = 'bad'
       }
 
       return {
@@ -264,7 +264,7 @@ export default {
         }
         const failures = quotes.filter((q) => q.error).length
         if (!quotes.length) this.status = '等待手机同步监控规则'
-        else if (quotes[0].nonTrading) this.status = '非交易时段：只显示不触发'
+        else if (quotes[0].nonTrading) this.status = '非交易时段：只刷新，不触发'
         else if (failures) this.status = '更新完成，' + failures + ' 只行情失败'
         else this.status = '更新完成（' + quotes.length + ' 条）'
       })
@@ -328,13 +328,13 @@ export default {
   border-bottom-color: #2a2a2a;
 }
 .line1 {
-  font-size: 18px;
+  font-size: 17px;
   color: #ffffff;
   text-align: center;
 }
 .line2 {
   font-size: 13px;
-  color: #00c853;
+  color: #888888;
   text-align: center;
   margin-top: 3px;
 }
@@ -383,21 +383,23 @@ export default {
 }
 .rule-item {
   width: 100%;
-  padding: 10px 8px;
-  border-bottom-width: 1px;
-  border-bottom-color: #2a2a2a;
+  padding: 6px 8px;
 }
 .rule-main {
   flex-direction: column;
+  padding: 10px 10px 8px;
+  background-color: #202020;
+  border-radius: 10px;
 }
 .rule-line {
   flex-direction: row;
   align-items: center;
+  width: 100%;
 }
 .dot {
-  width: 16px;
-  font-size: 18px;
-  margin-right: 5px;
+  width: 14px;
+  font-size: 16px;
+  margin-right: 4px;
 }
 .dot.ok {
   color: #00c853;
@@ -412,32 +414,40 @@ export default {
   color: #ff6b6b;
 }
 .name {
-  font-size: 18px;
+  width: 112px;
+  font-size: 16px;
   color: #ffffff;
-  flex: 1;
 }
 .code {
-  font-size: 14px;
+  width: 76px;
+  font-size: 13px;
   color: #aaaaaa;
-  margin-left: 6px;
+  text-align: right;
+  margin-left: 4px;
 }
 .price {
-  font-size: 14px;
+  width: 104px;
+  font-size: 13px;
   color: #dddddd;
-  margin-left: 6px;
+  text-align: right;
+  margin-left: 4px;
 }
 .target {
-  font-size: 16px;
+  width: 86px;
+  font-size: 14px;
   color: #ffcc00;
-  margin-left: 6px;
+  text-align: right;
+  margin-left: 4px;
 }
 .detail-line {
   flex-direction: row;
   align-items: center;
-  margin-top: 4px;
+  width: 100%;
+  margin-top: 6px;
 }
 .state {
-  font-size: 14px;
+  width: 132px;
+  font-size: 12px;
 }
 .state.ok {
   color: #00c853;
@@ -452,10 +462,11 @@ export default {
   color: #ff6b6b;
 }
 .note {
-  font-size: 13px;
+  width: 300px;
+  font-size: 12px;
   color: #aaaaaa;
+  text-align: right;
   margin-left: 8px;
-  flex: 1;
 }
 .actions {
   flex-direction: row;
