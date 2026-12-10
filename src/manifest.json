@@ -21,9 +21,6 @@
     "pages": {
       "pages/Index": {
         "component": "index"
-      },
-      "pages/EditRule": {
-        "component": "index"
       }
     }
   },
@@ -34,10 +31,6 @@
     "pages": {
       "pages/Index": {
         "titleBarText": "股价提醒",
-        "menu": false
-      },
-      "pages/EditRule": {
-        "titleBarText": "编辑规则",
         "menu": false
       }
     }

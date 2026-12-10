@@ -3,42 +3,43 @@
     <div class="header">
       <text class="head">股价提醒</text>
     </div>
-    <div class="top-panel">
-      <text class="sub">{{modeText}}</text>
-      <text class="status">{{status}}</text>
-      <text class="meta">规则 {{ruleCount}} 条 · 行情 {{quotes.length}} 条 · 更新 {{lastUpdate}}</text>
-      <text class="sync-meta">最近同步 {{lastSync}}</text>
-      <div class="header-actions">
-        <input class="add-btn" type="button" value="+ 添加规则" onclick="openAdd" />
-        <input class="sync-btn" type="button" value="同步手机" onclick="syncFromPhone" />
-        <input class="refresh-btn" type="button" value="刷新行情" onclick="refresh" />
-      </div>
-    </div>
-
-    <list class="rule-list" bounces="false">
-      <list-item if="rows.length === 0" type="empty" class="empty-item">
-        <text class="empty-title">还没有监控规则</text>
-        <text class="empty-sub">等待手机同步，或点击“添加规则”</text>
-      </list-item>
-
-      <list-item for="{{rows}}" tid="{{$item.id}}" type="rule" class="rule-item">
-        <div class="rule-main">
-          <div class="rule-line">
-            <text class="dot {{$item.dotClass}}">●</text>
-            <text class="name">{{$item.nameText}}</text>
-            <text class="code">{{$item.codeText}}</text>
-          </div>
-          <text class="target">{{$item.targetLine}}</text>
-          <text class="note">{{$item.noteText}}</text>
-          <text class="{{$item.stateClass}}">{{$item.stateText}}</text>
-          <div class="actions">
-            <input class="mini" type="button" value="编辑" onclick="editRule($idx)" />
-            <input class="mini" type="button" value="重开规则" onclick="rearmRule($idx)" />
-            <input class="mini del" type="button" value="删除" onclick="deleteRule($idx)" />
-          </div>
+    <div class="content-panel">
+      <div class="top-panel">
+        <text class="line1">{{status}} · {{modeText}}</text>
+        <text class="line2">规则 {{ruleCount}} 条 · 行情 {{quotes.length}} 条 · 更新 {{lastUpdate}} · 同步 {{lastSync}}</text>
+        <div class="header-actions">
+          <input class="sync-btn" type="button" value="同步手机" onclick="syncFromPhone" />
+          <input class="refresh-btn" type="button" value="刷新行情" onclick="refresh" />
         </div>
-      </list-item>
-    </list>
+      </div>
+
+      <list class="rule-list" bounces="false">
+        <list-item if="rows.length === 0" type="empty" class="empty-item">
+          <text class="empty-title">还没有监控规则</text>
+          <text class="empty-sub">等待手机同步监控规则</text>
+        </list-item>
+
+        <list-item for="{{rows}}" tid="{{$item.id}}" type="rule" class="rule-item">
+          <div class="rule-main">
+            <div class="rule-line">
+              <text class="dot {{$item.dotClass}}">●</text>
+              <text class="name">{{$item.nameText}}</text>
+              <text class="code">{{$item.codeText}}</text>
+              <text class="price">{{$item.priceText}}</text>
+              <text class="target">{{$item.targetLine}}</text>
+            </div>
+            <div class="detail-line">
+              <text class="{{$item.stateClass}}">{{$item.stateText}}</text>
+              <text class="note">{{$item.noteText}}</text>
+            </div>
+            <div class="actions">
+              <input class="mini" type="button" value="重开规则" onclick="rearmRule($idx)" />
+              <input class="mini del" type="button" value="删除" onclick="deleteRule($idx)" />
+            </div>
+          </div>
+        </list-item>
+      </list>
+    </div>
 
     <text if="lastRecord" class="last-record">最近触发：{{lastRecord}}</text>
     <div class="footer-actions">
@@ -50,7 +51,6 @@
 </template>
 
 <script>
-import router from '@blueos.app.appmanager.router'
 import stock from '../../helper/stock'
 
 export default {
@@ -98,6 +98,7 @@ export default {
     return settings.alerts.map((alert, index) => {
       const code = alert.symbol || alert.code || ''
       const quote = quoteMap[code] || {}
+      const price = Number(quote.price) || 0
       const note = alert.note || (settings.notes || {})[code] || ''
       const name = alert.name || quote.name || code
       let stateText = '监控中'
@@ -122,6 +123,7 @@ export default {
         id: alert.id || (code || 'alert') + '_' + index,
         nameText: name,
         codeText: code,
+        priceText: price > 0 ? '现价 ' + price : '现价 --',
         targetLine: (alert.direction === 'above' ? '≥ ' : '≤ ') + alert.target,
         noteText: note ? '备注：' + note : '',
         stateText: stateText,
@@ -155,14 +157,6 @@ export default {
     } else {
       this.modeText = '等待手机同步规则'
     }
-  },
-
-  openAdd() {
-    router.push({ uri: '/pages/EditRule' })
-  },
-
-  editRule(index) {
-    router.push({ uri: '/pages/EditRule', params: { index: Number(index) } })
   },
 
   rearmRule(index) {
@@ -322,64 +316,48 @@ export default {
   color: #ffffff;
   text-align: center;
 }
-.top-panel {
+.content-panel {
+  flex: 1;
   flex-direction: column;
-  padding: 0 0 8px;
   background-color: #181818;
 }
-.sub {
-  font-size: 16px;
-  color: #ffcc00;
-  text-align: center;
-  margin-top: 2px;
+.top-panel {
+  flex-direction: column;
+  padding: 8px 8px 10px;
+  border-bottom-width: 1px;
+  border-bottom-color: #2a2a2a;
 }
-.status {
+.line1 {
   font-size: 18px;
   color: #ffffff;
   text-align: center;
-  margin-top: 6px;
 }
-.meta {
-  font-size: 14px;
+.line2 {
+  font-size: 13px;
   color: #00c853;
   text-align: center;
-  margin-top: 2px;
-}
-.sync-meta {
-  font-size: 13px;
-  color: #888888;
-  text-align: center;
-  margin-top: 2px;
+  margin-top: 3px;
 }
 .header-actions {
   flex-direction: row;
   margin-top: 8px;
 }
-.add-btn {
-  height: 48px;
-  font-size: 18px;
-  color: #101010;
-  background-color: #ffcc00;
-  border-radius: 12px;
-  flex: 1;
-}
 .sync-btn {
-  width: 124px;
-  height: 48px;
-  font-size: 17px;
+  height: 44px;
+  flex: 1;
+  font-size: 16px;
   color: #ffcc00;
   background-color: #333333;
-  border-radius: 12px;
-  margin-left: 8px;
+  border-radius: 10px;
+  margin-right: 6px;
 }
 .refresh-btn {
-  width: 86px;
-  height: 48px;
-  font-size: 17px;
+  height: 44px;
+  flex: 1;
+  font-size: 16px;
   color: #ffcc00;
   background-color: #333333;
-  border-radius: 12px;
-  margin-left: 8px;
+  border-radius: 10px;
 }
 .rule-list {
   flex: 1;
@@ -398,7 +376,7 @@ export default {
   text-align: center;
 }
 .empty-sub {
-  font-size: 16px;
+  font-size: 15px;
   color: #777777;
   text-align: center;
   margin-top: 8px;
@@ -417,9 +395,9 @@ export default {
   align-items: center;
 }
 .dot {
-  width: 18px;
-  font-size: 20px;
-  margin-right: 6px;
+  width: 16px;
+  font-size: 18px;
+  margin-right: 5px;
 }
 .dot.ok {
   color: #00c853;
@@ -434,28 +412,32 @@ export default {
   color: #ff6b6b;
 }
 .name {
-  font-size: 22px;
+  font-size: 18px;
   color: #ffffff;
   flex: 1;
 }
 .code {
-  font-size: 18px;
+  font-size: 14px;
   color: #aaaaaa;
-  margin-left: 8px;
+  margin-left: 6px;
+}
+.price {
+  font-size: 14px;
+  color: #dddddd;
+  margin-left: 6px;
 }
 .target {
-  font-size: 20px;
-  color: #ffcc00;
-  margin-top: 6px;
-}
-.note {
   font-size: 16px;
-  color: #aaaaaa;
+  color: #ffcc00;
+  margin-left: 6px;
+}
+.detail-line {
+  flex-direction: row;
+  align-items: center;
   margin-top: 4px;
 }
 .state {
-  font-size: 16px;
-  margin-top: 4px;
+  font-size: 14px;
 }
 .state.ok {
   color: #00c853;
@@ -469,25 +451,33 @@ export default {
 .state.bad {
   color: #ff6b6b;
 }
+.note {
+  font-size: 13px;
+  color: #aaaaaa;
+  margin-left: 8px;
+  flex: 1;
+}
 .actions {
   flex-direction: row;
   margin-top: 8px;
 }
 .mini {
-  width: 92px;
-  height: 40px;
-  font-size: 16px;
+  height: 38px;
+  flex: 1;
+  font-size: 15px;
   color: #ffffff;
   background-color: #3a3a3a;
-  border-radius: 10px;
-  margin-right: 8px;
+  border-radius: 9px;
+  margin-right: 6px;
 }
 .del {
   color: #ff8080;
+  margin-right: 0;
 }
 .footer-actions {
   flex-direction: row;
   padding: 8px 14px 4px;
+  background-color: #181818;
 }
 .tool {
   height: 40px;
@@ -499,10 +489,10 @@ export default {
   margin-right: 6px;
 }
 .last-record {
-  font-size: 14px;
+  font-size: 13px;
   color: #777777;
   text-align: center;
-  padding: 4px 12px 10px;
+  padding: 4px 12px 6px;
 }
 
 @media screen and (device: watch-round) {
@@ -514,20 +504,6 @@ export default {
     padding-left: 34dp;
     padding-right: 34dp;
     padding-bottom: 12dp;
-  }
-  .add-btn {
-    font-size: 17px;
-  }
-  .sync-btn {
-    width: 106px;
-  }
-  .refresh-btn {
-    width: 92px;
-  }
-  .mini {
-    width: 86px;
-    font-size: 15px;
-    margin-right: 6px;
   }
   .tool {
     font-size: 14px;
