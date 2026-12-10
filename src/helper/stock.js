@@ -82,9 +82,10 @@ function normalizeConfig(config) {
   if (!Array.isArray(merged.alerts)) merged.alerts = []
   else {
     merged.alerts = merged.alerts
-      .map((item) => {
+      .map((item, index) => {
         const symbol = normalizeSymbol((item && (item.symbol || item.code)) || '')
         return {
+          id: item && item.id ? String(item.id) : (symbol || 'alert') + '_' + index,
           symbol: symbol || (item && item.symbol ? String(item.symbol) : ''),
           code: item && item.code ? String(item.code) : '',
           name: item && item.name ? String(item.name) : '',
@@ -111,6 +112,26 @@ function saveConfig(config) {
   } catch (e) {
     console.log('saveConfig fail', e && e.message)
   }
+}
+
+function persistConfig(config) {
+  const normalized = normalizeConfig(config)
+  return new Promise(function (resolve, reject) {
+    try {
+      storage.set({
+        key: KEY_CONFIG,
+        value: JSON.stringify(normalized),
+        success: function () {
+          resolve(normalized)
+        },
+        fail: function (data, code) {
+          reject(new Error('配置写入失败 ' + code + ' ' + (data || '')))
+        }
+      })
+    } catch (e) {
+      reject(e)
+    }
+  })
 }
 
 function pad2(value) {
@@ -634,9 +655,10 @@ function applySyncData(data) {
   if (data.tradingSession) config.tradingSession = String(data.tradingSession)
   if (Array.isArray(data.alerts)) {
     config.alerts = data.alerts
-      .map((item) => {
+      .map((item, index) => {
         const symbol = normalizeSymbol((item && (item.symbol || item.code)) || '')
         return {
+          id: item && item.id ? String(item.id) : (symbol || 'alert') + '_' + index,
           symbol: symbol,
           code: item && item.code ? String(item.code) : '',
           name: item && item.name ? String(item.name) : '',
@@ -778,9 +800,102 @@ function startBlueXlink() {
   return false
 }
 
+function getAlerts() {
+  return getConfig().alerts
+}
+
+function saveAlert(input, editingIndex) {
+  const data = input || {}
+  const symbol = normalizeSymbol(data.symbol)
+  if (!symbol) throw new Error('股票代码无法识别')
+  const target = Number(data.target)
+  if (!target || target <= 0) throw new Error('目标价需大于 0')
+
+  const config = getConfig()
+  const index = Number(editingIndex)
+  const old =
+    !isNaN(index) && index >= 0 && index < config.alerts.length
+      ? config.alerts[index]
+      : null
+  const note = data.note ? String(data.note).trim() : ''
+  const item = {
+    id: (old && old.id) || symbol,
+    symbol: symbol,
+    code: old && old.code ? old.code : '',
+    name: old && old.name ? old.name : '',
+    target: target,
+    direction: data.direction === 'above' ? 'above' : 'below',
+    enabled: true,
+    note: note
+  }
+
+  const next = config.alerts.slice()
+  if (old) {
+    next[index] = item
+  } else {
+    let found = -1
+    for (let i = 0; i < next.length; i++) {
+      if (next[i].symbol === symbol) {
+        found = i
+        break
+      }
+    }
+    if (found >= 0) next[found] = item
+    else next.push(item)
+  }
+
+  config.alerts = next
+  if (!Array.isArray(config.symbols)) config.symbols = []
+  if (config.symbols.indexOf(symbol) < 0) config.symbols.push(symbol)
+  if (!config.notes || typeof config.notes !== 'object') config.notes = {}
+  config.notes[symbol] = note
+  config.handoff = true
+
+  return persistConfig(config).then(function () {
+    return config
+  })
+}
+
+function removeAlert(index) {
+  const config = getConfig()
+  const i = Number(index)
+  if (isNaN(i) || i < 0 || i >= config.alerts.length) {
+    return Promise.resolve(config)
+  }
+  const removed = config.alerts[i]
+  config.alerts.splice(i, 1)
+  if (config.notes && removed) delete config.notes[removed.symbol]
+  if (Array.isArray(config.symbols)) {
+    config.symbols = config.symbols.filter(function (symbol) {
+      return config.alerts.some(function (alert) {
+        return alert.symbol === symbol
+      })
+    })
+  }
+  return persistConfig(config).then(function () {
+    return config
+  })
+}
+
+function rearmAlert(index) {
+  const config = getConfig()
+  const i = Number(index)
+  if (isNaN(i) || i < 0 || i >= config.alerts.length) {
+    return Promise.resolve(config)
+  }
+  config.alerts[i].enabled = true
+  return persistConfig(config).then(function () {
+    return config
+  })
+}
+
 export default {
   getConfig,
   saveConfig,
+  getAlerts,
+  saveAlert,
+  removeAlert,
+  rearmAlert,
   getQuotes,
   saveQuotes,
   getRecords,
