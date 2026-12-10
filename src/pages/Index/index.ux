@@ -30,10 +30,10 @@
 
     <div class="card">
       <text class="section">本地录入</text>
-      <text class="hint">股票代码</text>
-      <input class="field" type="text" placeholder="如 603259 或 sh603259" value="{{symbolInput}}" onchange="onSymbolInput" />
-      <text class="hint">目标价</text>
-      <input class="field" type="text" placeholder="如 147.52" value="{{targetInput}}" onchange="onTargetInput" />
+      <text class="hint">股票代码 · 点击数字键</text>
+      <input class="field picker" type="button" value="{{symbolInput || '点击输入 603259'}}" onclick="focusSymbol" />
+      <text class="hint">目标价 · 点击数字键</text>
+      <input class="field picker" type="button" value="{{targetInput || '点击输入 147.52'}}" onclick="focusTarget" />
       <text class="hint">达到条件</text>
       <div class="dir-row">
         <input class="dir {{directionInput === 'below' ? 'active' : ''}}" type="button" value="≤ 跌到" onclick="setBelow" />
@@ -41,6 +41,35 @@
       </div>
       <text class="hint">备注（可选）</text>
       <input class="field" type="text" placeholder="如 止损 147.52" value="{{noteInput}}" onchange="onNoteInput" />
+
+      <div class="card keypad" if="keypadField">
+        <text class="section">{{keypadTitle}}</text>
+        <div class="key-row">
+          <input class="key" type="button" value="1" data-key="1" onclick="pressKey" />
+          <input class="key" type="button" value="2" data-key="2" onclick="pressKey" />
+          <input class="key" type="button" value="3" data-key="3" onclick="pressKey" />
+        </div>
+        <div class="key-row">
+          <input class="key" type="button" value="4" data-key="4" onclick="pressKey" />
+          <input class="key" type="button" value="5" data-key="5" onclick="pressKey" />
+          <input class="key" type="button" value="6" data-key="6" onclick="pressKey" />
+        </div>
+        <div class="key-row">
+          <input class="key" type="button" value="7" data-key="7" onclick="pressKey" />
+          <input class="key" type="button" value="8" data-key="8" onclick="pressKey" />
+          <input class="key" type="button" value="9" data-key="9" onclick="pressKey" />
+        </div>
+        <div class="key-row">
+          <input class="key" type="button" value="." data-key="." onclick="pressKey" if="keypadField === 'target'" />
+          <input class="key" type="button" value="0" data-key="0" onclick="pressKey" />
+          <input class="key" type="button" value="退格" data-key="back" onclick="pressKey" />
+        </div>
+        <div class="key-row">
+          <input class="key ghost wide" type="button" value="清空" data-key="clear" onclick="pressKey" />
+          <input class="key done wide" type="button" value="完成" data-key="done" onclick="pressKey" />
+        </div>
+      </div>
+
       <input class="btn" type="button" value="保存提醒" onclick="saveAlert" />
       <input class="btn ghost" type="button" value="取消编辑" onclick="cancelEdit" />
     </div>
@@ -74,6 +103,8 @@ export default {
     targetInput: '',
     directionInput: 'below',
     noteInput: '',
+    keypadField: '',
+    keypadTitle: '',
     editingIndex: -1,
     timer: null
   },
@@ -118,12 +149,55 @@ export default {
     this.ruleCount = stock.getRuleCount()
   },
 
-  onSymbolInput(e) {
-    this.symbolInput = e.value
+  focusSymbol() {
+    this.keypadField = 'symbol'
+    this.keypadTitle = '股票代码 · 数字键盘'
+    this.status = '输入股票代码：数字键'
   },
 
-  onTargetInput(e) {
-    this.targetInput = e.value
+  focusTarget() {
+    this.keypadField = 'target'
+    this.keypadTitle = '目标价 · 数字键盘'
+    this.status = '输入目标价：可输入小数点'
+  },
+
+  pressKey(e) {
+    const target = e.currentTarget || e.target || {}
+    const dataset = target.dataset || {}
+    const key = String(dataset.key || '')
+    if (!key) return
+    if (key === 'done') {
+      this.keypadField = ''
+      this.status = '已关闭数字键盘'
+      return
+    }
+    if (key === 'clear') {
+      if (this.keypadField === 'symbol') this.symbolInput = ''
+      else if (this.keypadField === 'target') this.targetInput = ''
+      return
+    }
+    if (key === 'back') {
+      if (this.keypadField === 'symbol') {
+        this.symbolInput = String(this.symbolInput || '').slice(0, -1)
+      } else if (this.keypadField === 'target') {
+        this.targetInput = String(this.targetInput || '').slice(0, -1)
+      }
+      return
+    }
+    if (this.keypadField === 'symbol') {
+      if (/^\d$/.test(key) && String(this.symbolInput || '').length < 8) {
+        this.symbolInput = String(this.symbolInput || '') + key
+      }
+      return
+    }
+    if (this.keypadField === 'target') {
+      const current = String(this.targetInput || '')
+      if (/^\d$/.test(key) && current.length < 10) {
+        this.targetInput = current + key
+      } else if (key === '.' && current.indexOf('.') < 0 && current.length < 10) {
+        this.targetInput = (current || '0') + '.'
+      }
+    }
   },
 
   onNoteInput(e) {
@@ -145,6 +219,8 @@ export default {
     this.targetInput = ''
     this.noteInput = ''
     this.directionInput = 'below'
+    this.keypadField = ''
+    this.keypadTitle = ''
     this.editingIndex = -1
   },
 
@@ -436,5 +512,38 @@ export default {
   font-size: 16px;
   color: #777777;
   margin-top: 4px;
+}
+.picker {
+  color: #ffffff;
+  background-color: #2a2a2a;
+  text-align: left;
+  padding-left: 8px;
+}
+.keypad {
+  background-color: #242424;
+}
+.key-row {
+  flex-direction: row;
+  margin-bottom: 6px;
+}
+.key {
+  width: 104px;
+  height: 52px;
+  font-size: 20px;
+  color: #ffffff;
+  background-color: #3a3a3a;
+  border-radius: 10px;
+  margin-right: 8px;
+}
+.key.ghost {
+  color: #ffcc00;
+  background-color: #333333;
+}
+.key.done {
+  color: #101010;
+  background-color: #ffcc00;
+}
+.wide {
+  width: 170px;
 }
 </style>
