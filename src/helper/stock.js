@@ -39,7 +39,7 @@ const SYNC_SOURCES = [
 ]
 
 const DEFAULT_CONFIG = {
-  symbols: ['sh600000'],
+  symbols: ['600000'],
   threshold: 2,
   syncUrl: GIST_API_URL,
   syncSource: '',
@@ -83,11 +83,11 @@ function normalizeConfig(config) {
   else {
     merged.alerts = merged.alerts
       .map((item, index) => {
-        const symbol = normalizeSymbol((item && (item.symbol || item.code)) || '')
+        const code = toStockCode((item && (item.symbol || item.code)) || '')
         return {
-          id: item && item.id ? String(item.id) : (symbol || 'alert') + '_' + index,
-          symbol: symbol || (item && item.symbol ? String(item.symbol) : ''),
-          code: item && item.code ? String(item.code) : '',
+          id: item && item.id ? String(item.id) : (code || 'alert') + '_' + index,
+          symbol: code,
+          code: item && item.code ? toStockCode(item.code) : code,
           name: item && item.name ? String(item.name) : '',
           target: Number(item && item.target) || 0,
           direction: item && item.direction === 'above' ? 'above' : 'below',
@@ -98,10 +98,14 @@ function normalizeConfig(config) {
       .filter((item) => item.symbol && item.target > 0)
   }
   const validSymbols = Array.isArray(merged.symbols)
-    ? merged.symbols.filter(Boolean)
+    ? merged.symbols.map(toStockCode).filter(Boolean)
     : []
-  merged.symbols = validSymbols.length
-    ? validSymbols
+  const uniqueSymbols = []
+  validSymbols.forEach((code) => {
+    if (uniqueSymbols.indexOf(code) < 0) uniqueSymbols.push(code)
+  })
+  merged.symbols = uniqueSymbols.length
+    ? uniqueSymbols
     : merged.alerts.map((item) => item.symbol).filter(Boolean)
   return merged
 }
@@ -318,13 +322,33 @@ function normalizeSymbol(text) {
   return ''
 }
 
+function toStockCode(text) {
+  if (!text) return ''
+  const s = String(text)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+  const matched = s.match(/^(?:sh|sz|bj|hk)?(\d{4,6})$/)
+  return matched ? matched[1] : ''
+}
+
+function toMarketSymbol(code) {
+  const s = toStockCode(code)
+  if (!s) return ''
+  if (s.length === 5) return 'hk' + s
+  if (s.charAt(0) === '6') return 'sh' + s
+  if (s.charAt(0) === '0' || s.charAt(0) === '3') return 'sz' + s
+  if (s.charAt(0) === '8' || s.charAt(0) === '4') return 'bj' + s
+  return 'sh' + s
+}
+
 function extractSymbols(text) {
   if (!text) return []
   const parts = String(text).split(/[\s,，;；、\n\r]+/)
   const result = []
   parts.forEach((part) => {
-    const symbol = normalizeSymbol(part)
-    if (symbol && result.indexOf(symbol) < 0) result.push(symbol)
+    const code = toStockCode(part)
+    if (code && result.indexOf(code) < 0) result.push(code)
   })
   return result.slice(0, 10)
 }
@@ -460,26 +484,33 @@ function fetchCustomQuote(symbol, template) {
 
 function fetchQuote(symbol) {
   const config = getConfig()
-  return fetchCustomQuote(symbol, config.priceUrl)
+  const code = toStockCode(symbol)
+  if (!code) {
+    return Promise.resolve(normalizeQuote({ symbol: symbol || '', error: true }, symbol || ''))
+  }
+  const marketSymbol = toMarketSymbol(code)
+  return fetchCustomQuote(marketSymbol, config.priceUrl)
     .then((quote) => {
       if (quote) return quote
-      return requestTextRetry('https://qt.gtimg.cn/q=' + symbol, undefined, 1)
-        .then((body) => parseTencent(body, symbol))
+      return requestTextRetry('https://qt.gtimg.cn/q=' + marketSymbol, undefined, 1)
+        .then((body) => parseTencent(body, marketSymbol))
         .catch(() => null)
     })
     .then((quote) => {
       if (quote) return quote
       return requestTextRetry(
-        'https://hq.sinajs.cn/list=' + symbol,
+        'https://hq.sinajs.cn/list=' + marketSymbol,
         { Referer: 'https://finance.sina.com.cn' },
         1
       )
-        .then((body) => parseSina(body, symbol))
+        .then((body) => parseSina(body, marketSymbol))
         .catch(() => null)
     })
-    .then((quote) =>
-      normalizeQuote(quote || { symbol: symbol, error: true }, symbol)
-    )
+    .then((quote) => {
+      const normalized = normalizeQuote(quote || { symbol: marketSymbol, error: true }, code)
+      normalized.symbol = code
+      return normalized
+    })
 }
 
 function vibrate() {
@@ -656,11 +687,11 @@ function applySyncData(data) {
   if (Array.isArray(data.alerts)) {
     config.alerts = data.alerts
       .map((item, index) => {
-        const symbol = normalizeSymbol((item && (item.symbol || item.code)) || '')
+        const code = toStockCode((item && (item.symbol || item.code)) || '')
         return {
-          id: item && item.id ? String(item.id) : (symbol || 'alert') + '_' + index,
-          symbol: symbol,
-          code: item && item.code ? String(item.code) : '',
+          id: item && item.id ? String(item.id) : (code || 'alert') + '_' + index,
+          symbol: code,
+          code: item && item.code ? toStockCode(item.code) : code,
           name: item && item.name ? String(item.name) : '',
           target: Number(item && item.target) || 0,
           direction: item && item.direction === 'above' ? 'above' : 'below',
@@ -676,8 +707,8 @@ function applySyncData(data) {
   if (data.notes && typeof data.notes === 'object') {
     const notes = {}
     Object.keys(data.notes).forEach((key) => {
-      const symbol = normalizeSymbol(key)
-      if (symbol) notes[symbol] = String(data.notes[key])
+      const code = toStockCode(key)
+      if (code) notes[code] = String(data.notes[key])
     })
     config.notes = notes
   } else if (config.alerts.length) {
@@ -806,7 +837,7 @@ function getAlerts() {
 
 function saveAlert(input, editingIndex) {
   const data = input || {}
-  const symbol = normalizeSymbol(data.symbol)
+  const symbol = toStockCode(data.symbol)
   if (!symbol) throw new Error('股票代码无法识别')
   const target = Number(data.target)
   if (!target || target <= 0) throw new Error('目标价需大于 0')
@@ -821,7 +852,7 @@ function saveAlert(input, editingIndex) {
   const item = {
     id: (old && old.id) || symbol,
     symbol: symbol,
-    code: old && old.code ? old.code : '',
+    code: symbol,
     name: old && old.name ? old.name : '',
     target: target,
     direction: data.direction === 'above' ? 'above' : 'below',

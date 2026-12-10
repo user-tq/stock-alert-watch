@@ -2,6 +2,8 @@
   <div class="page">
     <div class="header">
       <text class="head">股价提醒</text>
+    </div>
+    <div class="top-panel">
       <text class="sub">{{modeText}}</text>
       <text class="status">{{status}}</text>
       <text class="meta">规则 {{ruleCount}} 条 · 行情 {{quotes.length}} 条 · 更新 {{lastUpdate}}</text>
@@ -22,9 +24,9 @@
       <list-item for="{{rows}}" tid="{{$item.id}}" type="rule" class="rule-item">
         <div class="rule-main">
           <div class="rule-line">
-            <text class="symbol">{{$item.symbol}}</text>
-            <text class="price">{{$item.priceText}}</text>
-            <text class="{{$item.pctClass}}">{{$item.pctText}}</text>
+            <text class="dot {{$item.dotClass}}">●</text>
+            <text class="name">{{$item.nameText}}</text>
+            <text class="code">{{$item.codeText}}</text>
           </div>
           <text class="target">{{$item.targetLine}}</text>
           <text class="note">{{$item.noteText}}</text>
@@ -38,13 +40,12 @@
       </list-item>
     </list>
 
+    <text if="lastRecord" class="last-record">最近触发：{{lastRecord}}</text>
     <div class="footer-actions">
       <input class="tool" type="button" value="网络测试" onclick="testNetwork" />
       <input class="tool" type="button" value="测试震动" onclick="testVibrate" />
       <input class="tool" type="button" value="清空记录" onclick="clearRecords" />
     </div>
-
-    <text if="lastRecord" class="last-record">最近触发：{{lastRecord}}</text>
   </div>
 </template>
 
@@ -95,34 +96,37 @@ export default {
     })
 
     return settings.alerts.map((alert, index) => {
-      const quote = quoteMap[alert.symbol] || {}
-      const price = Number(quote.price) || 0
-      const pct = Number(quote.pct) || 0
-      const note = alert.note || (settings.notes || {})[alert.symbol] || ''
+      const code = alert.symbol || alert.code || ''
+      const quote = quoteMap[code] || {}
+      const note = alert.note || (settings.notes || {})[code] || ''
+      const name = alert.name || quote.name || code
       let stateText = '监控中'
       let stateClass = 'state ok'
+      let dotClass = 'dot ok'
 
       if (alert.enabled === false) {
         stateText = '已关闭 · 可重开'
         stateClass = 'state hit'
+        dotClass = 'dot hit'
       } else if (quote.nonTrading === true) {
         stateText = '非交易时段 · 只显示'
         stateClass = 'state idle'
+        dotClass = 'dot idle'
       } else if (quote.error === true) {
         stateText = '行情失败'
         stateClass = 'state bad'
+        dotClass = 'dot bad'
       }
 
       return {
-        id: alert.id || (alert.symbol || 'alert') + '_' + index,
-        symbol: alert.symbol,
-        priceText: '现价 ' + price,
-        pctText: (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%',
-        pctClass: pct >= 0 ? 'pct up' : 'pct down',
+        id: alert.id || (code || 'alert') + '_' + index,
+        nameText: name,
+        codeText: code,
         targetLine: (alert.direction === 'above' ? '≥ ' : '≤ ') + alert.target,
         noteText: note ? '备注：' + note : '',
         stateText: stateText,
-        stateClass: stateClass
+        stateClass: stateClass,
+        dotClass: dotClass
       }
     })
   },
@@ -309,7 +313,7 @@ export default {
 }
 .header {
   flex-direction: column;
-  padding: 12px 14px 8px;
+  padding: 12px 14px 0;
   background-color: #181818;
 }
 .head {
@@ -317,6 +321,11 @@ export default {
   font-weight: bold;
   color: #ffffff;
   text-align: center;
+}
+.top-panel {
+  flex-direction: column;
+  padding: 0 0 8px;
+  background-color: #181818;
 }
 .sub {
   font-size: 16px;
@@ -396,7 +405,7 @@ export default {
 }
 .rule-item {
   width: 100%;
-  padding: 10px 14px;
+  padding: 10px 8px;
   border-bottom-width: 1px;
   border-bottom-color: #2a2a2a;
 }
@@ -407,32 +416,32 @@ export default {
   flex-direction: row;
   align-items: center;
 }
-.symbol {
-  width: 170px;
+.dot {
+  width: 18px;
+  font-size: 20px;
+  margin-right: 6px;
+}
+.dot.ok {
+  color: #00c853;
+}
+.dot.hit {
+  color: #ffcc00;
+}
+.dot.idle {
+  color: #888888;
+}
+.dot.bad {
+  color: #ff6b6b;
+}
+.name {
   font-size: 22px;
   color: #ffffff;
-}
-.price {
-  width: 150px;
-  font-size: 19px;
-  color: #dddddd;
-}
-.pct {
-  font-size: 18px;
-  text-align: right;
   flex: 1;
 }
-.up {
-  color: #ff6b6b;
+.code {
   font-size: 18px;
-  text-align: right;
-  flex: 1;
-}
-.down {
-  color: #00c853;
-  font-size: 18px;
-  text-align: right;
-  flex: 1;
+  color: #aaaaaa;
+  margin-left: 8px;
 }
 .target {
   font-size: 20px;
@@ -501,19 +510,10 @@ export default {
     padding-left: 34dp;
     padding-right: 34dp;
   }
-  .rule-item {
-    padding-left: 34dp;
-    padding-right: 34dp;
-  }
   .footer-actions {
     padding-left: 34dp;
     padding-right: 34dp;
     padding-bottom: 12dp;
-  }
-  .last-record {
-    padding-left: 34dp;
-    padding-right: 34dp;
-    padding-bottom: 14dp;
   }
   .add-btn {
     font-size: 17px;
