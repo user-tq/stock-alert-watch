@@ -64,27 +64,66 @@ export default {
     lastSync: '-',
     syncSource: '',
     lastRecord: '',
-    timer: null
+    timer: null,
+    visible: false,
+    pending: false
   },
 
-  onInit() {
+  /**
+   * blueos-pack README 5.2：onInit 及之前不能调用 feature API。
+   * 这里只做纯数据初始化，storage / fetch 全部放到 onReady 及之后。
+   */
+  onInit() {},
+
+  onReady() {
+    this.visible = true
     this.applyState(stock.getConfig(), stock.getQuotes())
-    this.autoSyncIfNeeded().then(() => {
-      this.applyState(stock.getConfig(), stock.getQuotes())
-      this.refresh()
-      this.scheduleNext()
-    })
+    this.resumePolling()
   },
 
   onShow() {
+    // 冷启动时 onReady 已启动过；这里只处理从后台恢复
+    if (this.visible) return
+    this.visible = true
     this.applyState(stock.getConfig(), stock.getQuotes())
+    this.resumePolling()
+  },
+
+  onHide() {
+    this.visible = false
+    this.clearTimer()
   },
 
   onDestroy() {
+    this.visible = false
+    this.clearTimer()
+  },
+
+  clearTimer() {
     if (this.timer) {
       clearTimeout(this.timer)
       this.timer = null
     }
+  },
+
+  resumePolling() {
+    this.clearTimer()
+    if (this.pending) return
+    this.pending = true
+    this.autoSyncIfNeeded()
+      .then(() => {
+        this.applyState(stock.getConfig(), stock.getQuotes())
+        return this.refresh()
+      })
+      .then(() => {
+        this.pending = false
+        this.scheduleNext()
+      })
+      .catch((err) => {
+        this.pending = false
+        this.status = '恢复失败：' + (err && err.message ? err.message : '未知错误')
+        this.scheduleNext()
+      })
   },
 
   buildRows(config, quotes) {
@@ -235,15 +274,20 @@ export default {
   },
 
   scheduleNext() {
-    if (this.timer) {
-      clearTimeout(this.timer)
-      this.timer = null
-    }
+    this.clearTimer()
+    // 退到后台后不再挂新定时器，避免应用被暂停期间继续轮询
+    if (!this.visible) return
     const delay = stock.buildScheduleDelay(stock.getConfig())
     this.timer = setTimeout(() => {
-      this.autoSyncIfNeeded().then(() => {
-        this.refresh().then(() => this.scheduleNext())
-      })
+      this.timer = null
+      if (!this.visible) return
+      this.autoSyncIfNeeded()
+        .then(() => {
+          if (!this.visible) return null
+          return this.refresh()
+        })
+        .catch(() => {})
+        .then(() => this.scheduleNext())
     }, delay)
   },
 

@@ -1,8 +1,10 @@
 <script>
 /**
- * 稳定版：不在 app.ux 注册 schedule / notification。
- * iQOO WATCH GT 上这两个模块会导致启动崩溃和 JsFramework 报错。
- * 轮询由页面内的 5 分钟定时器完成（应用打开时生效）。
+ * 稳定版：不注册后台运行接口，也不在 app.ux 注册 schedule / notification。
+ * 按 BlueOS 后台运行文档，应用退到后台后会被暂停；轮询由页面 onReady/onShow/onHide
+ * 配合 visible 标志管理，仅前台生效（onHide 后不会再挂新定时器）。
+ * 按 blueos-pack README 5.2，onInit 及之前不调用 feature API，storage/fetch 从 onReady 起才用。
+ * iQOO WATCH GT 上 schedule / notification 模块会导致启动崩溃和 JsFramework 报错。
  */
 export default {
   onCreate() {
