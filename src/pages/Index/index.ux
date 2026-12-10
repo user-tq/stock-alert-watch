@@ -25,14 +25,14 @@
               <text class="dot {{$item.dotClass}}">●</text>
               <text class="name">{{$item.nameText}}</text>
               <text class="code">{{$item.codeText}}</text>
+              <text class="state {{$item.stateClass}}">{{$item.stateText}}</text>
+            </div>
+            <div class="quote-line">
               <text class="price">{{$item.priceText}}</text>
               <text class="target">{{$item.targetLine}}</text>
             </div>
-            <div class="detail-line">
-              <text class="state {{$item.stateClass}}">{{$item.stateText}}</text>
+            <div class="action-line">
               <text class="note">{{$item.noteText}}</text>
-            </div>
-            <div class="actions">
               <input class="mini" type="button" value="重开规则" onclick="rearmRule($idx)" />
               <input class="mini del" type="button" value="删除" onclick="deleteRule($idx)" />
             </div>
@@ -149,7 +149,7 @@ export default {
         stateClass = 'hit'
         dotClass = 'hit'
       } else if (quote.nonTrading === true) {
-        stateText = '非交易时段 · 不触发'
+        stateText = '非交易时段'
         stateClass = 'idle'
         dotClass = 'idle'
       } else if (quote.error === true) {
@@ -427,23 +427,24 @@ export default {
 }
 .rule-item {
   width: 100%;
-  padding: 6px 8px;
+  padding: 4px 8px;
 }
 .rule-main {
   flex-direction: column;
-  padding: 10px 10px 8px;
+  padding: 8px 12px;
   background-color: #202020;
-  border-radius: 10px;
+  border-radius: 14px;
 }
 .rule-line {
   flex-direction: row;
   align-items: center;
   width: 100%;
+  height: 34px;
 }
 .dot {
-  width: 14px;
-  font-size: 16px;
-  margin-right: 4px;
+  width: 20px;
+  font-size: 20px;
+  margin-right: 6px;
 }
 .dot.ok {
   color: #00c853;
@@ -458,40 +459,23 @@ export default {
   color: #ff6b6b;
 }
 .name {
-  width: 112px;
-  font-size: 16px;
+  width: 138px;
+  font-size: 26px;
+  font-weight: bold;
   color: #ffffff;
 }
 .code {
-  width: 76px;
-  font-size: 13px;
-  color: #aaaaaa;
+  width: 70px;
+  font-size: 18px;
+  color: #9a9a9a;
   text-align: right;
   margin-left: 4px;
-}
-.price {
-  width: 104px;
-  font-size: 13px;
-  color: #dddddd;
-  text-align: right;
-  margin-left: 4px;
-}
-.target {
-  width: 86px;
-  font-size: 14px;
-  color: #ffcc00;
-  text-align: right;
-  margin-left: 4px;
-}
-.detail-line {
-  flex-direction: row;
-  align-items: center;
-  width: 100%;
-  margin-top: 6px;
 }
 .state {
-  width: 132px;
-  font-size: 12px;
+  width: 140px;
+  font-size: 16px;
+  text-align: right;
+  margin-left: 4px;
 }
 .state.ok {
   color: #00c853;
@@ -505,27 +489,48 @@ export default {
 .state.bad {
   color: #ff6b6b;
 }
-.note {
-  width: 300px;
-  font-size: 12px;
-  color: #aaaaaa;
-  text-align: right;
-  margin-left: 8px;
-}
-.actions {
+.quote-line {
   flex-direction: row;
-  margin-top: 8px;
+  align-items: center;
+  width: 100%;
+  height: 32px;
+  margin-top: 4px;
+}
+.price {
+  width: 196px;
+  font-size: 24px;
+  color: #ffffff;
+}
+.target {
+  flex: 1;
+  font-size: 22px;
+  color: #ffcc00;
+  text-align: right;
+}
+.action-line {
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  height: 46px;
+  margin-top: 6px;
+}
+.note {
+  flex: 1;
+  font-size: 16px;
+  color: #9a9a9a;
+  margin-right: 8px;
 }
 .mini {
-  height: 38px;
-  flex: 1;
-  font-size: 15px;
+  width: 118px;
+  height: 46px;
+  font-size: 18px;
   color: #ffffff;
   background-color: #3a3a3a;
-  border-radius: 9px;
-  margin-right: 6px;
+  border-radius: 10px;
+  margin-right: 8px;
 }
 .del {
+  width: 86px;
   color: #ff8080;
   margin-right: 0;
 }
